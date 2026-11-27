@@ -1,0 +1,27 @@
+
+# Variables de entorno y secretos
+.env
+.env.*
+!.env.example
+
+# Entornos virtuales
+.venv/
+venv/
+env/
+
+# Python
+__pycache__/
+*.py[cod]
+
+# Base de datos local
+*.db
+*.sqlite
+*.sqlite3
+
+# Archivos temporales
+*.log
+.DS_Store
+
+# Archivos subidos durante las pruebas
+uploads/*
+!uploads/.gitkeep
