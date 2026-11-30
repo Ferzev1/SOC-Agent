@@ -1,4 +1,5 @@
-"""Collector Agent: Extracts IoCs from alerts and enriches them via VirusTotal, AbuseIPDB, and AlienVault OTX."""
+
+"""Agente Collector: Extrae IoC de alertas y los enriquece mediante VirusTotal y AbuseIPDB."""
 import base64
 import hashlib
 import logging
@@ -39,7 +40,7 @@ def _deterministic_score(value: str, salt: str) -> int:
 
 
 class CollectorAgent:
-    """Enriches alert IoCs using VirusTotal, AbuseIPDB, and AlienVault OTX (with clearly identified simulated fallback)."""
+    """Enriquece los IoC de las alertas mediante VirusTotal y AbuseIPDB, identificando claramente los resultados simulados."""
 
     name = "CollectorAgent"
 
@@ -96,7 +97,15 @@ class CollectorAgent:
                 "score": min(100, malicious * 3),
                 "reputation": rep,
             }
-            log = {"provider": "VirusTotal", "ioc_type": ioc_type, "ioc_value": value, "mode": "simulated", "status": "ok", "http_status": None, "detail": "No API key configured; simulated mode active."}
+            log = {
+                "provider": "VirusTotal",
+                "ioc_type": ioc_type,
+                "ioc_value": value,
+                "mode": "simulated",
+                "status": "ok",
+                "http_status": None,
+                "detail": "No se ha configurado una clave API; el modo simulado está activo.",
+            }
             return res, log
 
         if ioc_type == "url":
@@ -111,7 +120,13 @@ class CollectorAgent:
 
         if not endpoint:
             return {"provider": "VirusTotal", "mode": "live", "score": None, "reputation": "unknown"}, {
-                "provider": "VirusTotal", "ioc_type": ioc_type, "ioc_value": value, "mode": "live", "status": "skipped", "http_status": None, "detail": "Unsupported IoC type."
+                "provider": "VirusTotal",
+                "ioc_type": ioc_type,
+                "ioc_value": value,
+                "mode": "live",
+                "status": "skipped",
+                "http_status": None,
+                "detail": "Tipo de IoC no compatible.",
             }
 
         try:
@@ -125,42 +140,112 @@ class CollectorAgent:
                     score = min(100, int(((mal * 2 + susp) / total) * 100))
                     rep = "malicious" if mal >= 3 else ("suspicious" if (mal + susp) >= 1 else "clean")
                     return (
-                        {"provider": "VirusTotal", "mode": "live", "malicious_detections": mal, "total_engines": total, "score": score, "reputation": rep},
-                        {"provider": "VirusTotal", "ioc_type": ioc_type, "ioc_value": value, "mode": "live", "status": "ok", "http_status": 200, "detail": f"{mal}/{total} detections"},
+                        {
+                            "provider": "VirusTotal",
+                            "mode": "live",
+                            "malicious_detections": mal,
+                            "total_engines": total,
+                            "score": score,
+                            "reputation": rep,
+                        },
+                        {
+                            "provider": "VirusTotal",
+                            "ioc_type": ioc_type,
+                            "ioc_value": value,
+                            "mode": "live",
+                            "status": "ok",
+                            "http_status": 200,
+                            "detail": f"{mal}/{total} detecciones",
+                        },
                     )
                 if resp.status_code == 404:
                     return (
                         {"provider": "VirusTotal", "mode": "live", "score": None, "reputation": "no_data"},
-                        {"provider": "VirusTotal", "ioc_type": ioc_type, "ioc_value": value, "mode": "live", "status": "no_data", "http_status": 404, "detail": "Indicator not found in VirusTotal."},
+                        {
+                            "provider": "VirusTotal",
+                            "ioc_type": ioc_type,
+                            "ioc_value": value,
+                            "mode": "live",
+                            "status": "no_data",
+                            "http_status": 404,
+                            "detail": "El indicador no se encontró en VirusTotal.",
+                        },
                     )
                 if resp.status_code == 429:
                     return (
                         {"provider": "VirusTotal", "mode": "live", "score": None, "reputation": "rate_limited"},
-                        {"provider": "VirusTotal", "ioc_type": ioc_type, "ioc_value": value, "mode": "live", "status": "rate_limited", "http_status": 429, "detail": "VirusTotal API rate limit exceeded."},
+                        {
+                            "provider": "VirusTotal",
+                            "ioc_type": ioc_type,
+                            "ioc_value": value,
+                            "mode": "live",
+                            "status": "rate_limited",
+                            "http_status": 429,
+                            "detail": "Se ha alcanzado el límite de consultas de la API de VirusTotal.",
+                        },
                     )
                 return (
                     {"provider": "VirusTotal", "mode": "live", "score": None, "reputation": "error"},
-                    {"provider": "VirusTotal", "ioc_type": ioc_type, "ioc_value": value, "mode": "live", "status": "error", "http_status": resp.status_code, "detail": f"HTTP {resp.status_code}"},
+                    {
+                        "provider": "VirusTotal",
+                        "ioc_type": ioc_type,
+                        "ioc_value": value,
+                        "mode": "live",
+                        "status": "error",
+                        "http_status": resp.status_code,
+                        "detail": f"Error HTTP {resp.status_code}",
+                    },
                 )
         except Exception as exc:
-            logger.warning("VirusTotal query error for %s: %s", value, exc)
+            logger.warning("Error al consultar VirusTotal para %s: %s", value, exc)
             return (
                 {"provider": "VirusTotal", "mode": "live", "score": None, "reputation": "error"},
-                {"provider": "VirusTotal", "ioc_type": ioc_type, "ioc_value": value, "mode": "live", "status": "error", "http_status": None, "detail": str(exc)},
+                {
+                    "provider": "VirusTotal",
+                    "ioc_type": ioc_type,
+                    "ioc_value": value,
+                    "mode": "live",
+                    "status": "error",
+                    "http_status": None,
+                    "detail": str(exc),
+                },
             )
 
     def _query_abuseipdb(self, ioc_type: str, value: str) -> Tuple[Dict[str, Any], Dict[str, Any]]:
         if ioc_type != "ip":
             return {"provider": "AbuseIPDB", "applicable": False, "score": None}, {
-                "provider": "AbuseIPDB", "ioc_type": ioc_type, "ioc_value": value, "mode": "live" if self.abuse_key else "simulated", "status": "skipped", "http_status": None, "detail": "AbuseIPDB only supports IPv4/IPv6."
+                "provider": "AbuseIPDB",
+                "ioc_type": ioc_type,
+                "ioc_value": value,
+                "mode": "live" if self.abuse_key else "simulated",
+                "status": "skipped",
+                "http_status": None,
+                "detail": "AbuseIPDB solo admite direcciones IPv4 e IPv6.",
             }
+
         if not self.abuse_key:
             score = _deterministic_score(value, "abuseipdb")
             rep = "malicious" if score >= 70 else ("suspicious" if score >= 30 else "clean")
             return (
-                {"provider": "AbuseIPDB (Simulated)", "mode": "simulated", "abuse_confidence_score": score, "total_reports": score // 4, "score": score, "reputation": rep},
-                {"provider": "AbuseIPDB", "ioc_type": ioc_type, "ioc_value": value, "mode": "simulated", "status": "ok", "http_status": None, "detail": "No API key configured; simulated mode active."},
+                {
+                    "provider": "AbuseIPDB (Simulated)",
+                    "mode": "simulated",
+                    "abuse_confidence_score": score,
+                    "total_reports": score // 4,
+                    "score": score,
+                    "reputation": rep,
+                },
+                {
+                    "provider": "AbuseIPDB",
+                    "ioc_type": ioc_type,
+                    "ioc_value": value,
+                    "mode": "simulated",
+                    "status": "ok",
+                    "http_status": None,
+                    "detail": "No se ha configurado una clave API; el modo simulado está activo.",
+                },
             )
+
         try:
             with httpx.Client(timeout=6.0) as client:
                 resp = client.get(
@@ -174,30 +259,83 @@ class CollectorAgent:
                     reports = int(data.get("totalReports", 0))
                     rep = "malicious" if score >= 70 else ("suspicious" if score >= 30 else "clean")
                     return (
-                        {"provider": "AbuseIPDB", "mode": "live", "abuse_confidence_score": score, "total_reports": reports, "score": score, "reputation": rep},
-                        {"provider": "AbuseIPDB", "ioc_type": ioc_type, "ioc_value": value, "mode": "live", "status": "ok", "http_status": 200, "detail": f"Confidence {score}%, {reports} reports"},
+                        {
+                            "provider": "AbuseIPDB",
+                            "mode": "live",
+                            "abuse_confidence_score": score,
+                            "total_reports": reports,
+                            "score": score,
+                            "reputation": rep,
+                        },
+                        {
+                            "provider": "AbuseIPDB",
+                            "ioc_type": ioc_type,
+                            "ioc_value": value,
+                            "mode": "live",
+                            "status": "ok",
+                            "http_status": 200,
+                            "detail": f"Confianza del {score}%, {reports} reportes",
+                        },
                     )
                 if resp.status_code == 429:
                     return (
                         {"provider": "AbuseIPDB", "mode": "live", "score": None, "reputation": "rate_limited"},
-                        {"provider": "AbuseIPDB", "ioc_type": ioc_type, "ioc_value": value, "mode": "live", "status": "rate_limited", "http_status": 429, "detail": "AbuseIPDB rate limit exceeded."},
+                        {
+                            "provider": "AbuseIPDB",
+                            "ioc_type": ioc_type,
+                            "ioc_value": value,
+                            "mode": "live",
+                            "status": "rate_limited",
+                            "http_status": 429,
+                            "detail": "Se ha alcanzado el límite de consultas de la API de AbuseIPDB.",
+                        },
                     )
                 return (
                     {"provider": "AbuseIPDB", "mode": "live", "score": None, "reputation": "error"},
-                    {"provider": "AbuseIPDB", "ioc_type": ioc_type, "ioc_value": value, "mode": "live", "status": "error", "http_status": resp.status_code, "detail": f"HTTP {resp.status_code}"},
+                    {
+                        "provider": "AbuseIPDB",
+                        "ioc_type": ioc_type,
+                        "ioc_value": value,
+                        "mode": "live",
+                        "status": "error",
+                        "http_status": resp.status_code,
+                        "detail": f"Error HTTP {resp.status_code}",
+                    },
                 )
         except Exception as exc:
-            logger.warning("AbuseIPDB query error for %s: %s", value, exc)
+            logger.warning("Error al consultar AbuseIPDB para %s: %s", value, exc)
             return (
                 {"provider": "AbuseIPDB", "mode": "live", "score": None, "reputation": "error"},
-                {"provider": "AbuseIPDB", "ioc_type": ioc_type, "ioc_value": value, "mode": "live", "status": "error", "http_status": None, "detail": str(exc)},
+                {
+                    "provider": "AbuseIPDB",
+                    "ioc_type": ioc_type,
+                    "ioc_value": value,
+                    "mode": "live",
+                    "status": "error",
+                    "http_status": None,
+                    "detail": str(exc),
+                },
             )
 
     def _query_otx(self, ioc_type: str, value: str) -> Tuple[Dict[str, Any], Dict[str, Any]]:
-        """Prepared stub for future AlienVault OTX integration (not active yet)."""
+        """Integración preparada para AlienVault OTX, todavía no habilitada."""
         return (
-            {"provider": "AlienVault OTX (Prepared)", "mode": "disabled", "applicable": False, "score": None, "reputation": "not_enabled"},
-            {"provider": "AlienVault OTX", "ioc_type": ioc_type, "ioc_value": value, "mode": "disabled", "status": "skipped", "http_status": None, "detail": "Prepared for future integration."},
+            {
+                "provider": "AlienVault OTX (Prepared)",
+                "mode": "disabled",
+                "applicable": False,
+                "score": None,
+                "reputation": "not_enabled",
+            },
+            {
+                "provider": "AlienVault OTX",
+                "ioc_type": ioc_type,
+                "ioc_value": value,
+                "mode": "disabled",
+                "status": "skipped",
+                "http_status": None,
+                "detail": "Integración preparada para una futura habilitación.",
+            },
         )
 
     def run(self, alert: Dict[str, Any]) -> Dict[str, Any]:
@@ -239,7 +377,7 @@ class CollectorAgent:
                     "ioc_value": val,
                     "reputation": rep,
                     "malicious_score": agg_score,
-                    "source_intel": ", ".join(sources_used) if sources_used else "No sources returned data",
+                    "source_intel": ", ".join(sources_used) if sources_used else "No se obtuvieron datos de fuentes",
                     "details": {"virustotal": vt, "abuseipdb": abuse, "alienvault_otx": otx},
                 }
             )
@@ -247,10 +385,11 @@ class CollectorAgent:
         duration_ms = max(1, int((time.perf_counter() - t0) * 1000))
         quality_score = 0.95 if enriched_iocs else 0.72
         summary = (
-            f"[{intel_mode.upper()}] Extracted and enriched {len(enriched_iocs)} IoC(s) across VirusTotal, AbuseIPDB, and AlienVault OTX ({len(query_logs)} queries)."
+            f"[{intel_mode.upper()}] Se extrajeron y enriquecieron {len(enriched_iocs)} indicador(es) de compromiso (IoC) mediante VirusTotal y AbuseIPDB. Se registraron {len(query_logs)} consultas."
             if enriched_iocs
-            else f"[{intel_mode.upper()}] No external IoCs found in alert payload; relied on event metadata."
+            else f"[{intel_mode.upper()}] No se encontraron indicadores de compromiso (IoC) externos en los datos de la alerta; se utilizó la metadata del evento."
         )
+
         return {
             "agent_name": self.name,
             "status": "completed",

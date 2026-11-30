@@ -1,15 +1,26 @@
+
 export function renderTopbar(title, onBulkAnalyze, onRefresh) {
   const el = document.getElementById("topbar");
+
   el.innerHTML = `
     <div class="topbar-title">
       <span>${title}</span>
     </div>
+
     <div class="topbar-actions">
-      <button id="btn-refresh" class="btn">↻ Actualizar</button>
-      <button id="btn-bulk-analyze" class="btn btn-primary">⚡ Analizar Pendientes (Masivo)</button>
+      <button id="btn-refresh" class="btn">
+        ↻ Actualizar
+      </button>
+
+      <button id="btn-bulk-analyze" class="btn btn-primary">
+        ⚡ Analizar alertas pendientes
+      </button>
     </div>
   `;
 
-  document.getElementById("btn-refresh").addEventListener("click", onRefresh);
-  document.getElementById("btn-bulk-analyze").addEventListener("click", onBulkAnalyze);
+  document.getElementById("btn-refresh")
+    .addEventListener("click", onRefresh);
+
+  document.getElementById("btn-bulk-analyze")
+    .addEventListener("click", onBulkAnalyze);
 }

@@ -99,6 +99,41 @@ def init_db() -> None:
                 total_alerts INTEGER NOT NULL,
                 created_at TEXT NOT NULL
             );
+
+            CREATE TABLE IF NOT EXISTS users (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                username TEXT NOT NULL UNIQUE,
+                full_name TEXT NOT NULL,
+                password_hash TEXT NOT NULL,
+                role TEXT NOT NULL CHECK(role IN ('admin', 'analyst')),
+                is_active INTEGER NOT NULL DEFAULT 1,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL,
+                last_login_at TEXT
+            );
+
+            CREATE TABLE IF NOT EXISTS user_sessions (
+                id TEXT PRIMARY KEY,
+                user_id INTEGER NOT NULL,
+                expires_at TEXT NOT NULL,
+                revoked_at TEXT,
+                created_at TEXT NOT NULL,
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+            );
+
+            CREATE TABLE IF NOT EXISTS human_decisions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                alert_id INTEGER NOT NULL,
+                recommendation_id INTEGER NOT NULL UNIQUE,
+                decision TEXT NOT NULL CHECK(decision IN ('approved', 'rejected')),
+                user_id INTEGER NOT NULL,
+                analyst_username TEXT NOT NULL,
+                comments TEXT,
+                decided_at TEXT NOT NULL,
+                FOREIGN KEY (alert_id) REFERENCES alerts(id) ON DELETE CASCADE,
+                FOREIGN KEY (recommendation_id) REFERENCES recommendations(id) ON DELETE CASCADE,
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+            );
             """
         )
         conn.commit()

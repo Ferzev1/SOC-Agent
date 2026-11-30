@@ -1,4 +1,5 @@
 """Main FastAPI application entry point for SOC-Agent."""
+import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -22,21 +23,47 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(
-    title="SOC-Agent",
-    description="Multi-Agent SOC Alert Triage & Threat Intelligence Platform",
-    version="1.0.0",
-    lifespan=lifespan,
-)
+def get_allowed_origins() -> list[str]:
+    """Resolve allowed CORS origins based on APP_ENV and CORS_ORIGINS."""
+    app_env = os.getenv("APP_ENV", "development").strip().lower()
+    is_prod = app_env in ("production", "prod")
+    raw_origins = os.getenv("CORS_ORIGINS", "").strip()
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+    origins = [o.strip().rstrip("/") for o in raw_origins.split(",") if o.strip()]
 
-app.include_router(router)
+    if is_prod:
+        if "*" in origins:
+            raise ValueError("Wildcard '*' is not allowed in CORS_ORIGINS in production.")
+        return origins
 
-if FRONTEND_DIR.exists():
-    app.mount("/", StaticFiles(directory=str(FRONTEND_DIR), html=True), name="frontend")
+    # Local development: default to local FastAPI origins if unset
+    if not origins:
+        return ["http://127.0.0.1:8000", "http://localhost:8000"]
+    return [o for o in origins if o != "*"]
+
+
+def create_app() -> FastAPI:
+    application = FastAPI(
+        title="SOC-Agent",
+        description="Multi-Agent SOC Alert Triage & Threat Intelligence Platform",
+        version="1.0.0",
+        lifespan=lifespan,
+    )
+
+    application.add_middleware(
+        CORSMiddleware,
+        allow_origins=get_allowed_origins(),
+        allow_credentials=True,
+        allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type"],
+    )
+
+    application.include_router(router)
+
+    if FRONTEND_DIR.exists():
+        application.mount("/", StaticFiles(directory=str(FRONTEND_DIR), html=True), name="frontend")
+
+    return application
+
+
+app = create_app()

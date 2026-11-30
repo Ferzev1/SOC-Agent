@@ -38,3 +38,38 @@ class AgentExecutionItem(BaseModel):
     summary: str
     output_json: Optional[Dict[str, Any]] = None
     created_at: str
+
+
+class LoginRequest(BaseModel):
+    username: str = Field(..., min_length=3, max_length=64)
+    password: str = Field(..., min_length=1, max_length=128)
+
+
+class UserCreateRequest(BaseModel):
+    username: str = Field(..., min_length=3, max_length=64, pattern="^[a-zA-Z0-9._-]+$")
+    full_name: str = Field(..., min_length=2, max_length=120)
+    password: str = Field(..., min_length=8, max_length=128)
+    role: str = Field(..., pattern="^(admin|analyst)$")
+
+
+class UserUpdateRequest(BaseModel):
+    full_name: Optional[str] = Field(None, min_length=2, max_length=120)
+    role: Optional[str] = Field(None, pattern="^(admin|analyst)$")
+    is_active: Optional[bool] = None
+    password: Optional[str] = Field(None, min_length=8, max_length=128)
+
+
+class UserResponse(BaseModel):
+    id: int
+    username: str
+    full_name: str
+    role: str
+    is_active: bool
+    created_at: str
+    updated_at: str
+    last_login_at: Optional[str] = None
+
+
+class HumanDecisionRequest(BaseModel):
+    decision: str = Field(..., pattern="^(approved|rejected)$")
+    comments: Optional[str] = Field(None, max_length=500)

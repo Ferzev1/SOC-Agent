@@ -2,6 +2,9 @@
 import csv
 import io
 import json
+import logging
+import os
+import re
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -9,7 +12,33 @@ from typing import Any, Dict, List, Tuple
 
 from backend.models.database import get_connection
 
+logger = logging.getLogger("soc_agent.importer")
+
 UPLOAD_DIR = Path(__file__).resolve().parent.parent.parent / "uploads"
+ALLOWED_EXTENSIONS = {".json", ".csv"}
+SAFE_FILENAME_RE = re.compile(r"[^a-zA-Z0-9._-]")
+
+
+def get_max_import_bytes() -> int:
+    """Return maximum allowed import file size in bytes from environment."""
+    raw_bytes = os.getenv("MAX_IMPORT_FILE_BYTES", "").strip()
+    if raw_bytes.isdigit() and int(raw_bytes) > 0:
+        return int(raw_bytes)
+    raw_mb = os.getenv("MAX_IMPORT_FILE_SIZE_MB", "5").strip()
+    try:
+        mb = float(raw_mb)
+        return max(1024, int(mb * 1024 * 1024))
+    except ValueError:
+        return 5 * 1024 * 1024
+
+
+def sanitize_filename(filename: str) -> str:
+    """Strip path traversal and dangerous characters from uploaded filenames."""
+    base = Path(filename.replace("\\", "/")).name.strip()
+    cleaned = SAFE_FILENAME_RE.sub("_", base).lstrip(".")
+    if not cleaned:
+        return "alertas.json"
+    return cleaned[:120]
 
 
 def _pick(row: Dict[str, Any], *keys: str, default: Any = None) -> Any:
@@ -68,33 +97,63 @@ def normalize_alert_record(raw: Dict[str, Any]) -> Dict[str, Any]:
 
 def parse_file_content(filename: str, content_bytes: bytes) -> Tuple[str, List[Dict[str, Any]]]:
     """Parse uploaded JSON or CSV bytes into a list of normalized alert dicts."""
-    ext = Path(filename).suffix.lower()
-    text = content_bytes.decode("utf-8-sig")
+    safe_name = sanitize_filename(filename)
+    ext = Path(safe_name).suffix.lower()
+    if ext not in ALLOWED_EXTENSIONS:
+        raise ValueError(f"Extensión no permitida ({ext or 'sin extensión'}). Solo se admiten archivos .json o .csv.")
+
+    if not content_bytes:
+        raise ValueError("El archivo está vacío.")
+
+    if b"\x00" in content_bytes:
+        raise ValueError("El archivo contiene bytes nulos o contenido binario no permitido.")
+
+    try:
+        text = content_bytes.decode("utf-8-sig")
+    except UnicodeDecodeError as exc:
+        raise ValueError("El archivo debe estar codificado en UTF-8 válido.") from exc
 
     if ext == ".json":
-        data = json.loads(text)
+        try:
+            data = json.loads(text)
+        except json.JSONDecodeError as exc:
+            raise ValueError("El archivo JSON está malformado y no se pudo analizar.") from exc
+
         if isinstance(data, dict):
             records = data.get("alerts") or data.get("events") or data.get("records") or [data]
         elif isinstance(data, list):
             records = data
         else:
-            raise ValueError("JSON must be an object or an array of alert objects.")
-        return "json", [normalize_alert_record(r) for r in records if isinstance(r, dict)]
+            raise ValueError("El JSON debe ser un objeto o un arreglo de objetos de alerta.")
+
+        normalized = [normalize_alert_record(r) for r in records if isinstance(r, dict)]
+        if not normalized:
+            raise ValueError("El archivo JSON no contiene alertas válidas.")
+        return "json", normalized
 
     if ext == ".csv":
-        reader = csv.DictReader(io.StringIO(text))
-        records = [dict(row) for row in reader]
+        try:
+            reader = csv.DictReader(io.StringIO(text))
+            if not reader.fieldnames or all(not str(h).strip() for h in reader.fieldnames):
+                raise ValueError("El archivo CSV no tiene encabezados válidos.")
+            records = [dict(row) for row in reader]
+        except csv.Error as exc:
+            raise ValueError("El archivo CSV está malformado y no se pudo analizar.") from exc
+
         if not records:
-            raise ValueError("CSV file contains no rows.")
+            raise ValueError("El archivo CSV no contiene filas de alertas.")
         return "csv", [normalize_alert_record(r) for r in records]
 
-    raise ValueError(f"Unsupported file format: {ext}. Please upload .json or .csv.")
+    raise ValueError("Formato de archivo no soportado. Solo se admiten .json o .csv.")
 
 
 def save_uploaded_file(filename: str, content_bytes: bytes) -> Path:
     UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
-    safe_name = f"{datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')}_{Path(filename).name}"
-    dest = UPLOAD_DIR / safe_name
+    safe_name = f"{datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')}_{sanitize_filename(filename)}"
+    upload_root = UPLOAD_DIR.resolve()
+    dest = (upload_root / safe_name).resolve()
+    if not dest.is_relative_to(upload_root):
+        raise ValueError("Nombre de archivo inválido.")
     dest.write_bytes(content_bytes)
     return dest
 

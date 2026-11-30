@@ -1,10 +1,12 @@
-"""Mitigation Advisor Agent: Generates non-destructive, actionable SOC containment & remediation recommendations."""
+
+"""Agente asesor de mitigación: genera recomendaciones SOC priorizadas y no destructivas."""
+
 import time
 from typing import Any, Dict, List
 
 
 class MitigationAdvisorAgent:
-    """Produces prioritized mitigation recommendations without executing any real-world actions."""
+    """Genera recomendaciones de mitigación sin ejecutar acciones reales."""
 
     name = "MitigationAdvisorAgent"
 
@@ -15,85 +17,200 @@ class MitigationAdvisorAgent:
         analyst_result: Dict[str, Any],
         prioritizer_result: Dict[str, Any],
     ) -> Dict[str, Any]:
+
         t0 = time.perf_counter()
         recs: List[Dict[str, str]] = []
-        classification = analyst_result.get("classification", "").lower()
-        priority = prioritizer_result.get("priority", "P4")
-        iocs = collector_result.get("iocs", [])
-        malicious_ips = [i["ioc_value"] for i in iocs if i["ioc_type"] == "ip" and i["reputation"] in ("malicious", "suspicious")]
-        malicious_domains = [i["ioc_value"] for i in iocs if i["ioc_type"] in ("domain", "url") and i["reputation"] in ("malicious", "suspicious")]
 
-        if priority in ("P1", "P2") and alert.get("hostname"):
-            recs.append(
-                {
-                    "action_title": f"Isolate Endpoint {alert['hostname']} (Recommended)",
-                    "category": "Containment",
-                    "urgency": "Immediate" if priority == "P1" else "High",
-                    "description": f"Quarantine host {alert['hostname']} via EDR to prevent lateral movement while preserving volatile memory.",
-                    "automated_note": "Advisory only — no automated isolation executed.",
-                }
-            )
+        # Obtener información de los agentes anteriores
+        classification = str(
+            analyst_result.get("classification", "")
+        ).lower()
+
+        priority = prioritizer_result.get("priority", "P4")
+
+        # Obtener el texto de la alerta para identificar categorías
+        alert_text = " ".join([
+            str(alert.get("title", "")),
+            str(alert.get("description", "")),
+            str(alert.get("event_type", "")),
+        ]).lower()
+
+        combined_text = f"{classification} {alert_text}"
+
+        # Identificar los tipos de eventos
+        is_phishing = any(
+            word in combined_text
+            for word in ["phishing", "suplantación", "credenciales"]
+        )
+
+        is_brute_force = any(
+            word in combined_text
+            for word in ["brute", "fuerza bruta", "credential stuffing"]
+        )
+
+        # Obtener los indicadores de compromiso (IoC) de forma segura
+        iocs = collector_result.get("iocs", [])
+
+        malicious_ips = [
+            i.get("ioc_value")
+            for i in iocs
+            if i.get("ioc_type") == "ip"
+            and i.get("reputation") in ("malicious", "suspicious")
+            and i.get("ioc_value")
+        ]
+
+        malicious_domains = [
+            i.get("ioc_value")
+            for i in iocs
+            if i.get("ioc_type") in ("domain", "url")
+            and i.get("reputation") in ("malicious", "suspicious")
+            and i.get("ioc_value")
+        ]
+
+        hostname = alert.get("hostname")
+        username = alert.get("username") or "usuario afectado"
+
+        # --------------------------------------------------
+        # 1. Recomendación de contención del equipo
+        # --------------------------------------------------
+
+        if priority in ("P1", "P2") and hostname:
+            recs.append({
+                "action_title": f"Aislar el equipo {hostname} (Recomendado)",
+                "category": "Contención",
+                "urgency": "Inmediata" if priority == "P1" else "Alta",
+                "description": (
+                    f"Evaluar el aislamiento del equipo {hostname} "
+                    "mediante la herramienta EDR para limitar un posible "
+                    "movimiento lateral. Preservar las evidencias y la "
+                    "memoria volátil antes de realizar cualquier acción."
+                ),
+                "automated_note": (
+                    "Solo asesoramiento: no se ejecutó ningún aislamiento "
+                    "automático."
+                ),
+            })
+
+        # --------------------------------------------------
+        # 2. Recomendación relacionada con direcciones IP
+        # --------------------------------------------------
 
         if malicious_ips:
-            recs.append(
-                {
-                    "action_title": "Block Malicious IP(s) at Perimeter Firewall",
-                    "category": "Network",
-                    "urgency": "High",
-                    "description": f"Add outbound/inbound deny rules for: {', '.join(malicious_ips[:5])}.",
-                    "automated_note": "Advisory only — firewall rules not modified.",
-                }
-            )
+            recs.append({
+                "action_title": "Revisar y bloquear las direcciones IP sospechosas",
+                "category": "Seguridad de red",
+                "urgency": "Alta",
+                "description": (
+                    "Evaluar la incorporación de reglas de bloqueo "
+                    "entrantes y salientes para las siguientes direcciones IP: "
+                    f"{', '.join(malicious_ips[:5])}. "
+                    "Verificar previamente que no correspondan a servicios legítimos."
+                ),
+                "automated_note": (
+                    "Solo asesoramiento: no se modificaron las reglas "
+                    "del firewall."
+                ),
+            })
+
+        # --------------------------------------------------
+        # 3. Recomendación relacionada con dominios y URL
+        # --------------------------------------------------
 
         if malicious_domains:
-            recs.append(
-                {
-                    "action_title": "Sinkhole / Block Malicious Domain(s) in DNS",
-                    "category": "Network",
-                    "urgency": "High",
-                    "description": f"Block DNS resolution and proxy access for: {', '.join(malicious_domains[:5])}.",
-                    "automated_note": "Advisory only — DNS policy not modified.",
-                }
-            )
+            recs.append({
+                "action_title": "Revisar y bloquear dominios o URL sospechosos",
+                "category": "Seguridad de red",
+                "urgency": "Alta",
+                "description": (
+                    "Evaluar el bloqueo de la resolución DNS y el acceso "
+                    "mediante proxy para los siguientes indicadores: "
+                    f"{', '.join(malicious_domains[:5])}. "
+                    "Verificar su reputación antes de aplicar cualquier bloqueo."
+                ),
+                "automated_note": (
+                    "Solo asesoramiento: no se modificaron las políticas DNS "
+                    "ni las reglas del proxy."
+                ),
+            })
 
-        if "phishing" in classification:
-            recs.append(
-                {
-                    "action_title": "Purge Phishing Email & Reset User Credentials",
-                    "category": "Identity",
-                    "urgency": "High",
-                    "description": f"Search mail gateway for similar subject/sender and revoke active sessions for {alert.get('username') or 'affected user'}.",
-                    "automated_note": "Advisory only — no mailbox or IAM changes executed.",
-                }
-            )
-        elif "brute" in classification:
-            recs.append(
-                {
-                    "action_title": "Enforce MFA & Temporary Account Lockout",
-                    "category": "Identity",
-                    "urgency": "Medium",
-                    "description": f"Review authentication logs for {alert.get('username') or 'target account'} and enforce step-up MFA.",
-                    "automated_note": "Advisory only — IAM policy not modified.",
-                }
-            )
+        # --------------------------------------------------
+        # 4. Recomendación para eventos de phishing
+        # --------------------------------------------------
+
+        if is_phishing:
+            recs.append({
+                "action_title": "Investigar el correo de phishing y proteger la cuenta",
+                "category": "Seguridad de identidad",
+                "urgency": "Alta",
+                "description": (
+                    "Buscar mensajes con el mismo remitente, asunto o "
+                    "indicadores en la pasarela de correo. Evaluar la revocación "
+                    f"de sesiones activas y el cambio de credenciales de {username} "
+                    "si se confirma una exposición."
+                ),
+                "automated_note": (
+                    "Solo asesoramiento: no se modificaron buzones, "
+                    "credenciales ni sesiones."
+                ),
+            })
+
+        # --------------------------------------------------
+        # 5. Recomendación para ataques de fuerza bruta
+        # --------------------------------------------------
+
+        elif is_brute_force:
+            recs.append({
+                "action_title": "Reforzar la autenticación de la cuenta",
+                "category": "Seguridad de identidad",
+                "urgency": "Media",
+                "description": (
+                    f"Revisar los registros de autenticación de {username}, "
+                    "verificar intentos fallidos repetidos y evaluar la "
+                    "activación de autenticación multifactor (MFA) y medidas "
+                    "temporales de protección de la cuenta."
+                ),
+                "automated_note": (
+                    "Solo asesoramiento: no se modificaron las políticas IAM "
+                    "ni se bloquearon cuentas."
+                ),
+            })
+
+        # --------------------------------------------------
+        # 6. Recomendación predeterminada
+        # --------------------------------------------------
 
         if not recs:
-            recs.append(
-                {
-                    "action_title": "Monitor & Document in SOC Case",
-                    "category": "Triage",
-                    "urgency": "Low",
-                    "description": "Continue passive monitoring for 24h and correlate with related host/network telemetry.",
-                    "automated_note": "Advisory only — no automated action taken.",
-                }
-            )
+            recs.append({
+                "action_title": "Supervisar y documentar el caso en el SOC",
+                "category": "Investigación",
+                "urgency": "Baja",
+                "description": (
+                    "Mantener una supervisión pasiva durante las próximas "
+                    "24 horas y correlacionar la alerta con otros eventos "
+                    "relacionados del equipo y de la red."
+                ),
+                "automated_note": (
+                    "Solo asesoramiento: no se ejecutó ninguna acción automática."
+                ),
+            })
 
-        duration_ms = max(1, int((time.perf_counter() - t0) * 1000))
+        # --------------------------------------------------
+        # Resultado del agente
+        # --------------------------------------------------
+
+        duration_ms = max(
+            1,
+            int((time.perf_counter() - t0) * 1000)
+        )
+
         return {
             "agent_name": self.name,
             "status": "completed",
             "duration_ms": duration_ms,
             "quality_score": 0.93,
-            "summary": f"Generated {len(recs)} non-destructive mitigation recommendation(s).",
+            "summary": (
+                f"Se generaron {len(recs)} recomendaciones de "
+                "mitigación no destructivas."
+            ),
             "recommendations": recs,
         }

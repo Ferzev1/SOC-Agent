@@ -1,4 +1,6 @@
-"""Orchestrator Agent: Coordinates Collector, Analyst, Prioritizer, and MitigationAdvisor with full traceability."""
+
+"""Agente Orquestador: Coordina los agentes Collector, Analyst, Prioritizer y MitigationAdvisor con trazabilidad completa."""
+
 import json
 import time
 import uuid
@@ -13,7 +15,7 @@ from backend.models.database import get_connection
 
 
 class Orchestrator:
-    """Coordinates the 4-agent SOC triage pipeline and persists results & traces to SQLite."""
+    """Coordina el flujo de análisis SOC de cuatro agentes y almacena los resultados y registros de ejecución en SQLite."""
 
     def __init__(self) -> None:
         self.collector = CollectorAgent()
@@ -26,24 +28,36 @@ class Orchestrator:
         now = datetime.now(timezone.utc).isoformat()
 
         with get_connection() as conn:
-            row = conn.execute("SELECT * FROM alerts WHERE id = ?", (alert_id,)).fetchone()
+            row = conn.execute(
+                "SELECT * FROM alerts WHERE id = ?",
+                (alert_id,)
+            ).fetchone()
+
             if not row:
-                raise ValueError(f"Alert {alert_id} not found.")
+                raise ValueError(f"No se encontró la alerta con ID {alert_id}.")
+
             alert = dict(row)
 
-        # Step 1: Collector
+        # Paso 1: Extracción y enriquecimiento de indicadores de compromiso
         c_res = self.collector.run(alert)
-        # Step 2: Analyst
+
+        # Paso 2: Análisis y clasificación de la alerta
         a_res = self.analyst.run(alert, c_res)
-        # Step 3: Prioritizer
+
+        # Paso 3: Cálculo del riesgo y asignación de prioridad
         p_res = self.prioritizer.run(alert, c_res, a_res)
-        # Step 4: Mitigation Advisor
+
+        # Paso 4: Generación de recomendaciones de mitigación
         m_res = self.advisor.run(alert, c_res, a_res, p_res)
 
-        total_duration_ms = max(1, int((time.perf_counter() - t_start) * 1000))
+        total_duration_ms = max(
+            1,
+            int((time.perf_counter() - t_start) * 1000)
+        )
 
         with get_connection() as conn:
-            # Update alert record
+
+            # Actualizar el registro de la alerta con los resultados del análisis
             conn.execute(
                 """
                 UPDATE alerts
@@ -73,12 +87,19 @@ class Orchestrator:
                 ),
             )
 
-            # Replace IoCs, recommendations, and append agent_executions
-            conn.execute("DELETE FROM iocs WHERE alert_id = ?", (alert_id,))
+            # Reemplazar los IoC anteriores y guardar los nuevos resultados
+            conn.execute(
+                "DELETE FROM iocs WHERE alert_id = ?",
+                (alert_id,)
+            )
+
             for ioc in c_res["iocs"]:
                 conn.execute(
                     """
-                    INSERT INTO iocs (alert_id, ioc_type, ioc_value, reputation, malicious_score, source_intel, details)
+                    INSERT INTO iocs (
+                        alert_id, ioc_type, ioc_value, reputation,
+                        malicious_score, source_intel, details
+                    )
                     VALUES (?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
@@ -92,11 +113,19 @@ class Orchestrator:
                     ),
                 )
 
-            conn.execute("DELETE FROM recommendations WHERE alert_id = ?", (alert_id,))
+            # Reemplazar las recomendaciones anteriores por las nuevas
+            conn.execute(
+                "DELETE FROM recommendations WHERE alert_id = ?",
+                (alert_id,)
+            )
+
             for rec in m_res["recommendations"]:
                 conn.execute(
                     """
-                    INSERT INTO recommendations (alert_id, action_title, category, urgency, description, automated_note)
+                    INSERT INTO recommendations (
+                        alert_id, action_title, category, urgency,
+                        description, automated_note
+                    )
                     VALUES (?, ?, ?, ?, ?, ?)
                     """,
                     (
@@ -109,12 +138,14 @@ class Orchestrator:
                     ),
                 )
 
+            # Registrar la ejecución individual de cada agente
             steps = [
                 (1, c_res),
                 (2, a_res),
                 (3, p_res),
                 (4, m_res),
             ]
+
             for step_order, res in steps:
                 conn.execute(
                     """
@@ -137,6 +168,7 @@ class Orchestrator:
                     ),
                 )
 
+        # Devolver el resultado consolidado del análisis
         return {
             "alert_id": alert_id,
             "batch_id": batch_id,
@@ -148,22 +180,50 @@ class Orchestrator:
             "classification": a_res["classification"],
         }
 
-    def analyze_bulk(self, alert_ids: Optional[List[int]] = None, only_unanalyzed: bool = True) -> Dict[str, Any]:
+    def analyze_bulk(
+        self,
+        alert_ids: Optional[List[int]] = None,
+        only_unanalyzed: bool = True
+    ) -> Dict[str, Any]:
+
+        # Crear un identificador único para el lote de análisis
         batch_id = f"triage_{uuid.uuid4().hex[:10]}"
         t0 = time.perf_counter()
 
         with get_connection() as conn:
+
+            # Obtener las alertas que serán analizadas
             if alert_ids:
                 placeholders = ",".join("?" for _ in alert_ids)
-                rows = conn.execute(f"SELECT id FROM alerts WHERE id IN ({placeholders})", alert_ids).fetchall()
+                rows = conn.execute(
+                    f"SELECT id FROM alerts WHERE id IN ({placeholders})",
+                    alert_ids
+                ).fetchall()
+
             elif only_unanalyzed:
-                rows = conn.execute("SELECT id FROM alerts WHERE analyzed_at IS NULL").fetchall()
+                rows = conn.execute(
+                    "SELECT id FROM alerts WHERE analyzed_at IS NULL"
+                ).fetchall()
+
             else:
-                rows = conn.execute("SELECT id FROM alerts").fetchall()
+                rows = conn.execute(
+                    "SELECT id FROM alerts"
+                ).fetchall()
+
             target_ids = [r["id"] for r in rows]
 
-        results = [self.analyze_alert(aid, batch_id=batch_id) for aid in target_ids]
-        total_ms = max(1, int((time.perf_counter() - t0) * 1000))
+        # Ejecutar el análisis de cada alerta del lote
+        results = [
+            self.analyze_alert(aid, batch_id=batch_id)
+            for aid in target_ids
+        ]
+
+        total_ms = max(
+            1,
+            int((time.perf_counter() - t0) * 1000)
+        )
+
+        # Devolver el resumen del análisis masivo
         return {
             "batch_id": batch_id,
             "analyzed_count": len(results),
