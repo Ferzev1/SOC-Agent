@@ -9,7 +9,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any, Callable, Dict, Optional
 
-from fastapi import Cookie, Depends, Header, HTTPException, status
+from fastapi import Cookie, Depends, Header, HTTPException, Request, status
 
 from backend.models.database import get_connection
 
@@ -21,9 +21,79 @@ SCRYPT_R = 8
 SCRYPT_P = 1
 
 
+MIN_SECRET_LENGTH = 32
+
+
+def is_production() -> bool:
+    return os.getenv("APP_ENV", "development").strip().lower() in ("production", "prod")
+
+
 def _get_jwt_secret() -> str:
     env_secret = os.getenv("JWT_SECRET_KEY", "").strip()
     return env_secret if env_secret else _EPHEMERAL_SECRET
+
+
+def validate_security_config() -> None:
+    """En producción se exige un secreto JWT persistente y robusto."""
+    if not is_production():
+        return
+    secret = os.getenv("JWT_SECRET_KEY", "").strip()
+    if len(secret) < MIN_SECRET_LENGTH:
+        raise RuntimeError(
+            f"En producción JWT_SECRET_KEY es obligatorio y debe tener al menos {MIN_SECRET_LENGTH} caracteres."
+        )
+
+
+def get_client_ip(request: Optional[Request]) -> Optional[str]:
+    if request is None or request.client is None:
+        return None
+    return request.client.host
+
+
+# ---------------------------------------------------------------- protección de login
+
+def _int_env(name: str, default: int) -> int:
+    raw = os.getenv(name, "").strip()
+    return int(raw) if raw.isdigit() and int(raw) > 0 else default
+
+
+def get_lockout_policy() -> tuple[int, int]:
+    """(intentos fallidos permitidos, minutos de bloqueo)."""
+    return _int_env("LOGIN_MAX_ATTEMPTS", 5), _int_env("LOGIN_LOCKOUT_MINUTES", 15)
+
+
+def is_login_locked(username: str) -> int:
+    """Devuelve los minutos restantes de bloqueo (0 si no está bloqueado)."""
+    max_attempts, minutes = get_lockout_policy()
+    since = (datetime.now(timezone.utc) - timedelta(minutes=minutes)).isoformat()
+    with get_connection() as conn:
+        rows = conn.execute(
+            """
+            SELECT attempted_at FROM login_attempts
+            WHERE username = ? AND success = 0 AND attempted_at >= ?
+            ORDER BY attempted_at ASC
+            """,
+            (username.lower(), since),
+        ).fetchall()
+    if len(rows) < max_attempts:
+        return 0
+    first = datetime.fromisoformat(rows[-max_attempts]["attempted_at"])
+    remaining = (first + timedelta(minutes=minutes) - datetime.now(timezone.utc)).total_seconds()
+    return max(1, int(remaining // 60) + 1)
+
+
+def record_login_attempt(username: str, ip: Optional[str], success: bool) -> None:
+    now_iso = datetime.now(timezone.utc).isoformat()
+    with get_connection() as conn:
+        conn.execute(
+            "INSERT INTO login_attempts (username, ip_address, success, attempted_at) VALUES (?, ?, ?, ?)",
+            (username.lower(), ip, 1 if success else 0, now_iso),
+        )
+        if success:
+            conn.execute("DELETE FROM login_attempts WHERE username = ? AND success = 0", (username.lower(),))
+        # Limpieza de registros antiguos (más de 30 días).
+        old = (datetime.now(timezone.utc) - timedelta(days=30)).isoformat()
+        conn.execute("DELETE FROM login_attempts WHERE attempted_at < ?", (old,))
 
 
 def get_token_ttl_minutes() -> int:
@@ -49,6 +119,27 @@ def hash_password(password: str) -> str:
     salt_b64 = base64.urlsafe_b64encode(salt).decode("ascii")
     hash_b64 = base64.urlsafe_b64encode(derived).decode("ascii")
     return f"scrypt${SCRYPT_N}${SCRYPT_R}${SCRYPT_P}${salt_b64}${hash_b64}"
+
+
+_DUMMY_HASH: Optional[str] = None
+
+
+def verify_password_dummy(password: str) -> None:
+    """Ejecuta una verificación ficticia para que un usuario inexistente tarde lo mismo
+    que uno existente (evita enumerar usuarios por tiempo de respuesta)."""
+    global _DUMMY_HASH
+    if _DUMMY_HASH is None:
+        _DUMMY_HASH = hash_password(secrets.token_urlsafe(16))
+    verify_password(password, _DUMMY_HASH)
+
+
+def revoke_user_sessions(user_id: int, except_session: Optional[str] = None) -> None:
+    now_iso = datetime.now(timezone.utc).isoformat()
+    with get_connection() as conn:
+        conn.execute(
+            "UPDATE user_sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL AND id != ?",
+            (now_iso, user_id, except_session or ""),
+        )
 
 
 def verify_password(password: str, stored_hash: str) -> bool:

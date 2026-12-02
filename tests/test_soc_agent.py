@@ -6,20 +6,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 from backend.api.main import app, create_app, get_allowed_origins
-from backend.models.database import get_connection, init_db
+from backend.models.database import get_connection
 from backend.scripts.create_admin import create_admin_user
 from backend.services.auth import create_user_session
-
-
-@pytest.fixture(autouse=True)
-def temp_db(tmp_path, monkeypatch):
-    db_file = tmp_path / "test_soc.db"
-    monkeypatch.setenv("DATABASE_PATH", str(db_file))
-    monkeypatch.setenv("JWT_SECRET_KEY", "test-only-jwt-secret-for-automated-suite")
-    monkeypatch.delenv("VIRUSTOTAL_API_KEY", raising=False)
-    monkeypatch.delenv("ABUSEIPDB_API_KEY", raising=False)
-    init_db()
-    yield
 
 
 def _login(client: TestClient, username: str, password: str):
@@ -178,12 +167,15 @@ def test_import_and_multiagent_triage():
     assert 0 <= body["risk_score"] <= 100
     assert body["priority"] in ("P1", "P2", "P3", "P4")
 
-    # Detail check: IoCs, evidences, recommendations, and 4 agent traces
+    # Detail check: IoCs, evidences, recommendations, and 5 agent traces (4 agentes + orquestador)
     detail = client.get(f"/api/alerts/{first_id}").json()
     assert len(detail["iocs"]) >= 1
     assert len(detail["evidences"]) >= 1
     assert len(detail["recommendations"]) >= 1
-    assert len(detail["agent_traces"]) == 4
+    assert [t["agent_name"] for t in detail["agent_traces"]] == [
+        "CollectorAgent", "AnalystAgent", "PrioritizerAgent", "MitigationAdvisorAgent", "OrchestratorAgent",
+    ]
+    assert len({t["run_id"] for t in detail["agent_traces"]}) == 1
 
     # Bulk analysis for remaining unanalyzed alerts
     bulk = client.post("/api/alerts/analyze-bulk", json={"only_unanalyzed": True}).json()
@@ -193,7 +185,7 @@ def test_import_and_multiagent_triage():
     metrics = client.get("/api/dashboard/metrics").json()
     assert metrics["summary"]["total_alerts"] == 2
     assert metrics["summary"]["analyzed_alerts"] == 2
-    assert len(metrics["agent_performance"]) == 4
+    assert len(metrics["agent_performance"]) == 5
 
     # Status update
     patch = client.patch(f"/api/alerts/{first_id}/status", json={"status": "resolved"})
@@ -301,8 +293,8 @@ def test_human_decision_approval_rejection_and_history():
     assert len(recs) >= 2
     assert all(r["decision"] == "pending" for r in recs)
 
-    rec1_id = recs[0]["id"]
-    rec2_id = recs[1]["id"]
+    rec1_id = next(r["id"] for r in recs if r["category"] != "Contención")
+    rec2_id = next(r["id"] for r in recs if r["id"] != rec1_id)
 
     # Rejecting without comment fails (400)
     no_comment = client.post(

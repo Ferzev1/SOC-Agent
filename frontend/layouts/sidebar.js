@@ -1,8 +1,11 @@
+import { escapeHtml as e } from "../components/i18n.js";
+
 export function renderSidebar(activePage, onNavigate, currentUser = null, onLogout = null) {
   const el = document.getElementById("sidebar");
   const items = [
     { id: "dashboard", label: "Panel Principal", icon: "📊" },
     { id: "alerts", label: "Alertas SIEM", icon: "🛡️" },
+    { id: "approvals", label: "Aprobaciones", icon: "✅" },
     { id: "import", label: "Importar JSON/CSV", icon: "📥" },
     { id: "history", label: "Historial y Trazas", icon: "📜" },
   ];
@@ -35,14 +38,14 @@ export function renderSidebar(activePage, onNavigate, currentUser = null, onLogo
         currentUser
           ? `
         <div class="sidebar-user">
-          <div style="font-weight:600;color:#fff;">${currentUser.full_name}</div>
-          <div style="font-size:11px;color:#94a3b8;">@${currentUser.username} · ${roleText}</div>
+          <div style="font-weight:600;color:#fff;">${e(currentUser.full_name)}</div>
+          <div style="font-size:11px;color:#94a3b8;">@${e(currentUser.username)} · ${roleText}</div>
           <button id="btn-logout" class="btn btn-sm logout-btn" type="button">Cerrar sesión</button>
         </div>
       `
           : ""
       }
-      <div>Triage Multiagente v1.0</div>
+      <div>Triage Multiagente v1.1 · 5 agentes</div>
       <div>Modo Asesoría (Sin Acciones Reales)</div>
     </div>
   `;

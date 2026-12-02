@@ -7,6 +7,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 from backend.models.database import get_connection, init_db
+from backend.models.schemas import validate_password_strength
 from backend.services.auth import hash_password
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
@@ -15,6 +16,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent.parent
 def create_admin_user(username: str, password: str, full_name: str = "Administrador SOC") -> None:
     if len(password) < 8:
         raise ValueError("La contraseña debe tener al menos 8 caracteres.")
+    validate_password_strength(password)
 
     init_db()
     now = datetime.now(timezone.utc).isoformat()

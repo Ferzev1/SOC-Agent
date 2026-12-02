@@ -1,3 +1,5 @@
+import { escapeHtml as e, formatDate } from "../components/i18n.js";
+
 export async function renderUsersPage(container, { apiFetch, currentUser, showToast }) {
   const roleLabel = (role) => (role === "admin" ? "Administrador" : "Analista SOC");
 
@@ -13,19 +15,19 @@ export async function renderUsersPage(container, { apiFetch, currentUser, showTo
           .map(
             (u) => `
           <tr>
-            <td><strong>${u.username}</strong></td>
-            <td>${u.full_name}</td>
+            <td><strong>${e(u.username)}</strong></td>
+            <td>${e(u.full_name)}</td>
             <td><span class="badge ${u.role === "admin" ? "sev-high" : "sev-low"}">${roleLabel(u.role)}</span></td>
             <td><span class="badge ${u.is_active ? "status-resolved" : "status-archived"}">${u.is_active ? "ACTIVO" : "INACTIVO"}</span></td>
-            <td>${u.last_login_at ? new Date(u.last_login_at).toLocaleString() : "Nunca"}</td>
+            <td>${u.last_login_at ? formatDate(u.last_login_at) : "Nunca"}</td>
             <td>
               ${
                 u.id !== currentUser.id
                   ? `
-                <button class="btn btn-sm btn-toggle-active" data-id="${u.id}" data-active="${u.is_active}">
+                <button class="btn btn-sm btn-toggle-active" data-id="${Number(u.id)}" data-active="${u.is_active ? "true" : "false"}">
                   ${u.is_active ? "Desactivar" : "Activar"}
                 </button>
-                <button class="btn btn-sm btn-toggle-role" data-id="${u.id}" data-role="${u.role}">
+                <button class="btn btn-sm btn-toggle-role" data-id="${Number(u.id)}" data-role="${u.role === "admin" ? "admin" : "analyst"}">
                   Cambiar a ${u.role === "admin" ? "Analista" : "Admin"}
                 </button>
               `
@@ -76,7 +78,7 @@ export async function renderUsersPage(container, { apiFetch, currentUser, showTo
       <form id="create-user-form" class="form-grid" autocomplete="off">
         <input id="new-username" class="input" type="text" required minlength="3" pattern="^[a-zA-Z0-9._-]+$" placeholder="Usuario (ej. j.perez)" />
         <input id="new-fullname" class="input" type="text" required minlength="2" placeholder="Nombre completo" />
-        <input id="new-password" class="input" type="password" required minlength="8" placeholder="Contraseña (mín. 8 caracteres)" />
+        <input id="new-password" class="input" type="password" required minlength="8" placeholder="Contraseña (mín. 8, con letras y números)" />
         <select id="new-role" class="select">
           <option value="analyst">Analista SOC</option>
           <option value="admin">Administrador</option>
@@ -128,7 +130,9 @@ export async function renderUsersPage(container, { apiFetch, currentUser, showTo
     const data = await res.json();
     if (!res.ok) {
       msgBox.style.color = "var(--sev-critical)";
-      msgBox.textContent = data.detail || "No se pudo crear el usuario.";
+      msgBox.textContent = Array.isArray(data.detail)
+        ? data.detail.map((d) => String(d.msg || "").replace(/^Value error, /, "")).join(" ")
+        : data.detail || "No se pudo crear el usuario.";
       return;
     }
     form.reset();

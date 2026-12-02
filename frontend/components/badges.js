@@ -1,83 +1,72 @@
+import {
+  escapeHtml,
+  translateDecision,
+  translateMethod,
+  translateReputation,
+  translateSeverity,
+  translateStatus,
+  translateTraceStatus,
+  translateUrgency,
+  translateVerdictShort,
+} from "./i18n.js";
 
-const SEVERITY_LABELS = {
-  critical: "CRÍTICA",
-  high: "ALTA",
-  medium: "MEDIA",
-  low: "BAJA",
-  info: "INFORMATIVA",
-};
+export { translateReputation, translateSeverity, translateStatus, translateUrgency };
 
-const STATUS_LABELS = {
-  open: "ABIERTA",
-  under_review: "EN REVISIÓN",
-  resolved: "RESUELTA",
-  archived: "ARCHIVADA",
-};
-
-const REPUTATION_LABELS = {
-  malicious: "MALICIOSO",
-  suspicious: "SOSPECHOSO",
-  clean: "SIN INDICIOS MALICIOSOS",
-  unknown: "DESCONOCIDO",
-  no_data: "SIN DATOS",
-  rate_limited: "LÍMITE DE CONSULTAS ALCANZADO",
-  error: "ERROR",
-};
-
-const URGENCY_LABELS = {
-  Immediate: "INMEDIATA",
-  High: "ALTA",
-  Medium: "MEDIA",
-  Low: "BAJA",
-};
-
-export function translateSeverity(sev) {
-  const s = (sev || "info").toLowerCase();
-  return SEVERITY_LABELS[s] || s.toUpperCase();
-}
-
-export function translateStatus(status) {
-  const st = (status || "open").toLowerCase();
-  return STATUS_LABELS[st] || st.toUpperCase();
-}
-
-export function translateReputation(rep) {
-  const r = (rep || "unknown").toLowerCase();
-  return REPUTATION_LABELS[r] || r.toUpperCase();
-}
-
-export function translateUrgency(urg) {
-  return URGENCY_LABELS[urg] || (urg || "BAJA").toUpperCase();
-}
+const SEVERITIES = ["critical", "high", "medium", "low", "info"];
+const STATUSES = ["open", "under_review", "resolved", "false_positive", "archived"];
 
 export function severityBadge(sev) {
-  const s = (sev || "info").toLowerCase();
-
-  return `
-    <span class="badge sev-${s}">
-      ${translateSeverity(s)}
-    </span>
-  `;
+  const s = SEVERITIES.includes((sev || "").toLowerCase()) ? sev.toLowerCase() : "info";
+  return `<span class="badge sev-${s}">${escapeHtml(translateSeverity(s))}</span>`;
 }
 
 export function statusBadge(status) {
-  const st = (status || "open").toLowerCase();
-
-  return `
-    <span class="badge status-${st}">
-      ${translateStatus(st)}
-    </span>
-  `;
+  const st = STATUSES.includes((status || "").toLowerCase()) ? status.toLowerCase() : "open";
+  return `<span class="badge status-${st}">${escapeHtml(translateStatus(st))}</span>`;
 }
 
 export function priorityBadge(priority) {
-  const p = (priority || "P4").toUpperCase();
-
-  const cls =
-    p === "P1" ? "sev-critical" :
-      p === "P2" ? "sev-high" :
-        p === "P3" ? "sev-medium" :
-          "sev-info";
-
+  const p = ["P1", "P2", "P3", "P4"].includes((priority || "").toUpperCase()) ? priority.toUpperCase() : "P4";
+  const cls = p === "P1" ? "sev-critical" : p === "P2" ? "sev-high" : p === "P3" ? "sev-medium" : "sev-info";
   return `<span class="badge ${cls}">${p}</span>`;
+}
+
+export function reputationBadge(rep, score) {
+  const cls =
+    rep === "malicious" ? "sev-critical" :
+      rep === "suspicious" ? "sev-medium" :
+        rep === "allowlisted" || rep === "clean" ? "status-resolved" : "sev-info";
+  const suffix = score !== undefined && score !== null ? ` (${Number(score)}/100)` : "";
+  return `<span class="badge ${cls}">${escapeHtml(translateReputation(rep))}${suffix}</span>`;
+}
+
+export function urgencyBadge(urgency) {
+  const cls =
+    urgency === "Inmediata" || urgency === "Immediate" ? "sev-critical" :
+      urgency === "Alta" || urgency === "High" ? "sev-high" :
+        urgency === "Media" || urgency === "Medium" ? "sev-medium" : "sev-info";
+  return `<span class="badge ${cls}">${escapeHtml(translateUrgency(urgency))}</span>`;
+}
+
+export function verdictBadge(verdict) {
+  const cls =
+    verdict === "Verdadero positivo probable" ? "sev-critical" :
+      verdict === "Sospechoso o no concluyente" ? "sev-medium" :
+        verdict === "Probablemente benigno o falso positivo" ? "status-resolved" : "sev-info";
+  return `<span class="badge ${cls}">${escapeHtml(translateVerdictShort(verdict))}</span>`;
+}
+
+export function methodBadge(method) {
+  const cls = method === "llm" ? "sev-low" : method === "fallback" ? "sev-medium" : "sev-info";
+  return `<span class="badge ${cls}">${escapeHtml(translateMethod(method))}</span>`;
+}
+
+export function decisionBadge(decision) {
+  const cls = decision === "approved" ? "status-resolved" : decision === "rejected" ? "sev-critical" : "status-under_review";
+  return `<span class="badge ${cls}">${escapeHtml(translateDecision(decision))}</span>`;
+}
+
+export function traceStatusBadge(status) {
+  const cls = status === "completed" ? "status-resolved" : status === "failed" ? "sev-critical" : "sev-medium";
+  return `<span class="badge ${cls}">${escapeHtml(translateTraceStatus(status))}</span>`;
 }

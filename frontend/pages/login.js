@@ -1,3 +1,5 @@
+import { escapeHtml } from "../components/i18n.js";
+
 export function renderLoginPage(rootEl, { onLoginSuccess, initialMessage = "" }) {
   rootEl.innerHTML = `
     <div class="login-shell">
@@ -19,7 +21,7 @@ export function renderLoginPage(rootEl, { onLoginSuccess, initialMessage = "" })
             <label for="login-password">Contraseña</label>
             <input id="login-password" class="input" type="password" required autocomplete="current-password" placeholder="••••••••" />
           </div>
-          <div id="login-error" class="login-error ${initialMessage ? "" : "hidden"}">${initialMessage}</div>
+          <div id="login-error" class="login-error ${initialMessage ? "" : "hidden"}">${escapeHtml(initialMessage)}</div>
           <button id="login-submit" type="submit" class="btn btn-primary" style="width:100%;justify-content:center;padding:9px 14px;">
             Iniciar sesión
           </button>

@@ -16,6 +16,45 @@ def get_db_path() -> Path:
     return DEFAULT_DB_PATH
 
 
+# Columnas añadidas después de la primera versión del esquema.
+# Se aplican con ALTER TABLE para que las bases existentes sigan funcionando.
+MIGRATION_COLUMNS = {
+    "alerts": [
+        ("original_severity", "TEXT"),
+        ("cve", "TEXT"),
+        ("max_epss", "REAL"),
+        ("max_cvss", "REAL"),
+        ("kev", "INTEGER DEFAULT 0"),
+        ("verdict", "TEXT"),
+        ("fp_likelihood", "REAL"),
+        ("analysis_method", "TEXT"),
+        ("last_run_id", "TEXT"),
+    ],
+    "agent_executions": [
+        ("run_id", "TEXT"),
+        ("error", "TEXT"),
+    ],
+    "recommendations": [
+        ("run_id", "TEXT"),
+        ("rationale", "TEXT"),
+        ("impact", "TEXT"),
+        ("requires_approval", "INTEGER DEFAULT 1"),
+        ("created_at", "TEXT"),
+        ("superseded_at", "TEXT"),
+    ],
+}
+
+
+def _ensure_columns(conn: sqlite3.Connection) -> None:
+    for table, columns in MIGRATION_COLUMNS.items():
+        existing = {row[1] for row in conn.execute(f"PRAGMA table_info({table})").fetchall()}
+        for name, decl in columns:
+            if name not in existing:
+                conn.execute(f"ALTER TABLE {table} ADD COLUMN {name} {decl}")
+    # La severidad original nunca debe ser sobrescrita por el Prioritizer.
+    conn.execute("UPDATE alerts SET original_severity = severity WHERE original_severity IS NULL")
+
+
 def init_db() -> None:
     db_path = get_db_path()
     db_path.parent.mkdir(parents=True, exist_ok=True)
@@ -62,6 +101,21 @@ def init_db() -> None:
                 reputation TEXT DEFAULT 'unknown',
                 malicious_score INTEGER DEFAULT 0,
                 source_intel TEXT,
+                details TEXT,
+                FOREIGN KEY (alert_id) REFERENCES alerts(id) ON DELETE CASCADE
+            );
+
+            CREATE TABLE IF NOT EXISTS cve_intel (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                alert_id INTEGER NOT NULL,
+                cve_id TEXT NOT NULL,
+                epss REAL,
+                epss_percentile REAL,
+                cvss_score REAL,
+                cvss_severity TEXT,
+                kev INTEGER DEFAULT 0,
+                risk_level TEXT,
+                mode TEXT,
                 details TEXT,
                 FOREIGN KEY (alert_id) REFERENCES alerts(id) ON DELETE CASCADE
             );
@@ -134,15 +188,38 @@ def init_db() -> None:
                 FOREIGN KEY (recommendation_id) REFERENCES recommendations(id) ON DELETE CASCADE,
                 FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
             );
+
+            CREATE TABLE IF NOT EXISTS login_attempts (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                username TEXT NOT NULL,
+                ip_address TEXT,
+                success INTEGER NOT NULL,
+                attempted_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS audit_log (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                actor TEXT NOT NULL,
+                action TEXT NOT NULL,
+                target TEXT,
+                details TEXT,
+                ip_address TEXT,
+                created_at TEXT NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_exec_alert_run ON agent_executions(alert_id, run_id);
+            CREATE INDEX IF NOT EXISTS idx_recs_alert ON recommendations(alert_id);
+            CREATE INDEX IF NOT EXISTS idx_login_attempts_user ON login_attempts(username, attempted_at);
             """
         )
+        _ensure_columns(conn)
         conn.commit()
 
 
 @contextmanager
 def get_connection():
     db_path = get_db_path()
-    conn = sqlite3.connect(db_path)
+    conn = sqlite3.connect(db_path, timeout=10)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys=ON;")
     try:

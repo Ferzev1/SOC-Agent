@@ -25,3 +25,6 @@ __pycache__/
 # Archivos subidos durante las pruebas
 uploads/*
 !uploads/.gitkeep
+
+# Informes de evaluación generados localmente
+reports/

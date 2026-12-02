@@ -1,10 +1,12 @@
 
+import { escapeHtml } from "../components/i18n.js";
+
 export function renderTopbar(title, onBulkAnalyze, onRefresh) {
   const el = document.getElementById("topbar");
 
   el.innerHTML = `
     <div class="topbar-title">
-      <span>${title}</span>
+      <span>${escapeHtml(title)}</span>
     </div>
 
     <div class="topbar-actions">

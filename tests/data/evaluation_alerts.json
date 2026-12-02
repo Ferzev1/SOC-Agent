@@ -1,0 +1,158 @@
+[
+  {
+    "id": "EVAL-TP-01",
+    "title": "Ransomware detectado en servidor de archivos",
+    "description": "Cifrado masivo de archivos con extensión .lockbit, nota de rescate creada y payload ejecutado desde C:\\Users\\Public. Hash 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08.",
+    "source": "crowdstrike-edr",
+    "event_type": "ransomware",
+    "severity": "critical",
+    "hostname": "FS-01",
+    "username": "svc_files",
+    "expected": {"verdict": "tp", "tactic": "TA0040", "priority_in": ["P1", "P2"]}
+  },
+  {
+    "id": "EVAL-TP-02",
+    "title": "Volcado de credenciales con Mimikatz",
+    "description": "Proceso mimikatz.exe abrió un handle con acceso de lectura a la memoria de lsass.exe.",
+    "source": "sysmon",
+    "event_type": "credential_access",
+    "severity": "critical",
+    "hostname": "DC-02",
+    "username": "adm.backup",
+    "expected": {"verdict": "tp", "tactic": "TA0006", "priority_in": ["P1", "P2"]}
+  },
+  {
+    "id": "EVAL-TP-03",
+    "title": "PowerShell con comando codificado descarga payload",
+    "description": "powershell.exe -EncodedCommand intentó descargar un payload desde http://cdn-update-sync.xyz/payload.bin",
+    "source": "sentinelone-edr",
+    "event_type": "execution",
+    "severity": "critical",
+    "hostname": "DEV-WS-22",
+    "username": "j.miller",
+    "url": "http://cdn-update-sync.xyz/payload.bin",
+    "expected": {"verdict": "tp", "tactic": "TA0002", "priority_in": ["P1", "P2"]}
+  },
+  {
+    "id": "EVAL-TP-04",
+    "title": "Beaconing periódico hacia servidor C2",
+    "description": "El equipo FIN-WS-10 realiza beaconing cada 60 segundos hacia 185.220.101.45 con un perfil compatible con Cobalt Strike.",
+    "source": "firewall-perimeter",
+    "event_type": "network",
+    "severity": "critical",
+    "dst_ip": "185.220.101.45",
+    "hostname": "FIN-WS-10",
+    "username": "m.garcia",
+    "expected": {"verdict": "tp", "tactic": "TA0011", "priority_in": ["P1", "P2"]}
+  },
+  {
+    "id": "EVAL-TP-05",
+    "title": "Exfiltración de datos tras movimiento lateral",
+    "description": "Se transfirieron 4 GB comprimidos a un servicio de almacenamiento externo después de un movimiento lateral vía SMB desde HR-LAPTOP-03.",
+    "source": "dlp-gateway",
+    "event_type": "data_transfer",
+    "severity": "critical",
+    "hostname": "HR-LAPTOP-03",
+    "username": "l.fernandez",
+    "expected": {"verdict": "tp", "tactic": "TA0010", "priority_in": ["P1", "P2"]}
+  },
+  {
+    "id": "EVAL-TP-06",
+    "title": "Phishing con enlace malicioso y descarga de payload",
+    "description": "El usuario abrió un enlace malicioso recibido por correo que descargó un payload ofuscado.",
+    "source": "email-gateway",
+    "event_type": "email",
+    "severity": "critical",
+    "hostname": "WS-07",
+    "username": "a.rojas",
+    "expected": {"verdict": "tp", "tactic": "TA0001", "priority_in": ["P1", "P2"]}
+  },
+  {
+    "id": "EVAL-FP-01",
+    "title": "Tarea programada de respaldo nocturno",
+    "description": "La cuenta de servicio svc_backup ejecutó la tarea programada de respaldo hacia 10.0.0.15 según lo planificado.",
+    "source": "windows-events",
+    "event_type": "scheduled_task",
+    "severity": "info",
+    "hostname": "BKP-01",
+    "username": "svc_backup",
+    "expected": {"verdict": "fp", "tactic": null, "priority_in": ["P4"]}
+  },
+  {
+    "id": "EVAL-FP-02",
+    "title": "Escaneo autorizado de vulnerabilidades",
+    "description": "Escaneo semanal autorizado con Nessus desde el escáner corporativo 10.10.5.20 hacia la red de servidores.",
+    "source": "suricata-ids",
+    "event_type": "scan",
+    "severity": "low",
+    "src_ip": "10.10.5.20",
+    "hostname": "srv-scanner",
+    "expected": {"verdict": "fp", "tactic": "TA0043", "priority_in": ["P4"]}
+  },
+  {
+    "id": "EVAL-FP-03",
+    "title": "Descarga de Windows Update",
+    "description": "Actualización acumulativa descargada desde download.windowsupdate.com por el servicio wuauserv.",
+    "source": "proxy",
+    "event_type": "web",
+    "severity": "info",
+    "domain": "download.windowsupdate.com",
+    "hostname": "WS-12",
+    "expected": {"verdict": "fp", "tactic": null, "priority_in": ["P4"]}
+  },
+  {
+    "id": "EVAL-FP-04",
+    "title": "Health check del balanceador",
+    "description": "Comprobación periódica (health check) del balanceador hacia 192.168.1.10; comportamiento normal del servicio.",
+    "source": "load-balancer",
+    "event_type": "network",
+    "severity": "low",
+    "src_ip": "192.168.1.10",
+    "hostname": "lb-01",
+    "expected": {"verdict": "fp", "tactic": null, "priority_in": ["P4"]}
+  },
+  {
+    "id": "EVAL-FP-05",
+    "title": "Simulacro interno de phishing",
+    "description": "Simulacro de phishing de concienciación: prueba autorizada por el área de seguridad para medir clics de los empleados.",
+    "source": "email-gateway",
+    "event_type": "email",
+    "severity": "info",
+    "hostname": "WS-30",
+    "username": "c.vega",
+    "expected": {"verdict": "fp", "tactic": "TA0001", "priority_in": ["P4"]}
+  },
+  {
+    "id": "EVAL-IN-01",
+    "title": "Inicio de sesión desde ubicación inusual",
+    "description": "Inicio de sesión desde una ubicación inusual seguido de acceso a un recurso compartido; posible movimiento lateral.",
+    "source": "azure-ad",
+    "event_type": "authentication",
+    "severity": "medium",
+    "hostname": "WS-44",
+    "username": "p.salas",
+    "expected": {"verdict": "inconclusive", "tactic": "TA0008", "priority_in": ["P3", "P4"]}
+  },
+  {
+    "id": "EVAL-IN-02",
+    "title": "Conexión saliente a puerto no estándar",
+    "description": "Conexión saliente por el puerto 8443 con descarga de un payload de 2 MB sin firma digital.",
+    "source": "firewall-perimeter",
+    "event_type": "network",
+    "severity": "medium",
+    "hostname": "WS-51",
+    "username": "r.diaz",
+    "expected": {"verdict": "inconclusive", "tactic": null, "priority_in": ["P3", "P4"]}
+  },
+  {
+    "id": "EVAL-CVE-01",
+    "title": "Intento de explotación de CVE-2021-44228 (Log4Shell)",
+    "description": "Cadena ${jndi:ldap://...} en la cabecera User-Agent dirigida al servidor web expuesto; exploit conocido CVE-2021-44228 con payload malicioso.",
+    "source": "waf",
+    "event_type": "exploit",
+    "severity": "critical",
+    "hostname": "web-prod-01",
+    "cve": "CVE-2021-44228",
+    "expected": {"verdict": "tp", "tactic": "TA0001", "priority_in": ["P1", "P2"]}
+  }
+]

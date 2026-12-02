@@ -1,5 +1,7 @@
+import { escapeHtml as e } from "../components/i18n.js";
 
-export function renderImportPage(container, { onImported, showToast }) {
+
+export function renderImportPage(container, { onImported, showToast, apiFetch }) {
   container.innerHTML = `
     <div class="card" style="max-width:680px;">
       <div class="card-title">Importar alertas de seguridad (JSON / CSV)</div>
@@ -45,22 +47,28 @@ export function renderImportPage(container, { onImported, showToast }) {
 
     resultBox.innerHTML = `
       <div style="color:var(--text-muted);">
-        Importando archivo ${file.name}...
+        Importando archivo ${e(file.name)}...
       </div>
     `;
 
-    const res = await fetch("/api/alerts/import", {
+    const res = await apiFetch("/api/alerts/import", {
       method: "POST",
       body: form
     });
+    if (!res) return;
 
-    const data = await res.json();
+    let data = {};
+    try {
+      data = await res.json();
+    } catch {
+      data = {};
+    }
 
     if (!res.ok) {
       resultBox.innerHTML = `
         <div class="evidence-item"
           style="border-left-color:var(--sev-critical);">
-          Error de importación: ${data.detail || "No se pudo importar el archivo."}
+          Error de importación: ${e(typeof data.detail === "string" ? data.detail : "No se pudo importar el archivo.")}
         </div>
       `;
       return;
@@ -73,10 +81,11 @@ export function renderImportPage(container, { onImported, showToast }) {
     resultBox.innerHTML = `
       <div class="section-box" style="border-left:3px solid var(--success);">
         <strong>Importación completada correctamente</strong><br/>
-        Archivo: ${data.filename}
-        (${data.file_type.toUpperCase()}) ·
-        Lote: <code>${data.batch_id}</code> ·
-        Alertas importadas: <strong>${data.imported_count}</strong>
+        Archivo: ${e(data.filename)}
+        (${e(String(data.file_type).toUpperCase())}) ·
+        Lote: <code>${e(data.batch_id)}</code> ·
+        Alertas importadas: <strong>${Number(data.imported_count)}</strong><br/>
+        <span style="font-size:12px;color:var(--text-muted);">Usa «Analizar alertas pendientes» para ejecutar los 5 agentes.</span>
       </div>
     `;
 
