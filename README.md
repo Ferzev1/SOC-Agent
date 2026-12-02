@@ -10,7 +10,7 @@ Plataforma web de análisis y triage de alertas de ciberseguridad con arquitectu
 |---|---|
 | Autenticación JWT + RBAC | Roles `admin` y `analyst`; sesiones con expiración; contraseñas con scrypt |
 | Importación segura de alertas | JSON / CSV; validación de extensión, contenido y tamaño máximo configurable |
-| Enriquecimiento de IoCs | VirusTotal, AbuseIPDB (y stub OTX); modo simulado si no hay API key |
+| Enriquecimiento de IoCs | VirusTotal, AbuseIPDB y AlienVault OTX; modo simulado si no hay API key |
 | Análisis con LLM | OpenAI o Google Gemini con fallback a reglas estáticas |
 | MITRE ATT&CK | Mapeo de tácticas y técnicas identificadas |
 | Puntuación de riesgo | Escala 0-100; prioridades P1-P4 |
@@ -98,14 +98,14 @@ Todas las integraciones externas son **opcionales**. Sin ellas, el sistema usa m
 | Registro gratuito | <https://www.abuseipdb.com/register> |
 | Límite free tier | 1 000 solicitudes/día |
 
-### AlienVault OTX *(stub — no activo aún)*
+### AlienVault OTX
 
 | Parámetro | Valor |
 |---|---|
 | Variable | `ALIENVAULT_OTX_API_KEY` |
-| Obligatorio | No |
+| Obligatorio | No (modo simulado si no se configura) |
 | Registro gratuito | <https://otx.alienvault.com> |
-| Estado | Preparado en código, integración pendiente |
+| Límite free tier | Según cuota de la cuenta/API de OTX |
 
 ### JWT (firma interna de tokens)
 
@@ -267,35 +267,56 @@ Cobertura de tests:
 soc-agent/
 ├── backend/
 │   ├── agents/
-│   │   ├── orchestrator.py
-│   │   ├── collector.py
 │   │   ├── analyst.py          # LLM + fallback a reglas
-│   │   ├── prioritizer.py
-│   │   └── mitigation_advisor.py
+│   │   ├── collector.py        # IoC, VT/AbuseIPDB/OTX y CVE/EPSS
+│   │   ├── mitigation_advisor.py
+│   │   ├── orchestrator.py     # Coordina los 5 agentes y trazabilidad
+│   │   └── prioritizer.py
 │   ├── api/
-│   │   ├── main.py             # FastAPI app, CORS seguro
-│   │   └── routes.py           # Todos los endpoints
+│   │   ├── main.py             # FastAPI app, CORS y seguridad
+│   │   └── routes.py           # Endpoints REST
 │   ├── models/
 │   │   ├── database.py         # SQLite, tablas, migraciones
 │   │   └── schemas.py          # Pydantic schemas
 │   ├── scripts/
-│   │   └── create_admin.py     # CLI para crear primer admin
+│   │   ├── create_admin.py     # CLI para crear primer admin
+│   │   └── evaluate_pipeline.py # Evaluación de tiempo/calidad
 │   └── services/
+│       ├── audit.py            # Registro de auditoría
 │       ├── auth.py             # JWT HS256, scrypt, sesiones
+│       ├── evaluation.py       # Métricas de evaluación del pipeline
+│       ├── fp_assessment.py    # Evaluación de falsos positivos
+│       ├── http_utils.py       # Cliente HTTP, caché, modo offline
 │       ├── importer.py         # Importación segura JSON/CSV
 │       ├── llm_client.py       # Cliente OpenAI / Gemini
-│       └── report_generator.py # PDF y HTML puros
+│       ├── mitre.py            # Normalización MITRE ATT&CK
+│       ├── report_generator.py # PDF y HTML puros
+│       └── vuln_intel.py       # CVE, EPSS, CVSS y CISA KEV
 ├── frontend/
 │   ├── app.js
 │   ├── components/
-│   │   └── alertDetailPanel.js
+│   │   ├── alertDetailPanel.js
+│   │   ├── badges.js
+│   │   ├── charts.js
+│   │   └── i18n.js             # Traducción/escape de datos dinámicos
 │   ├── layouts/
-│   │   └── sidebar.js
+│   │   ├── sidebar.js
+│   │   └── topbar.js
 │   └── pages/
+│       ├── alerts.js
+│       ├── approvals.js        # Cola de aprobación humana
+│       ├── dashboard.js
+│       ├── history.js
+│       ├── import.js
 │       ├── login.js
 │       └── users.js
 ├── tests/
-│   └── test_soc_agent.py
+│   ├── data/
+│   ├── test_analysis_quality.py
+│   ├── test_integration_pipeline.py
+│   ├── test_security_and_approvals.py
+│   ├── test_soc_agent.py
+│   └── test_threat_intel.py
 ├── database/
 │   └── soc_agent.db
 ├── .env.example
