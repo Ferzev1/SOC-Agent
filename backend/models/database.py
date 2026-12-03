@@ -207,12 +207,14 @@ def init_db() -> None:
                 created_at TEXT NOT NULL
             );
 
-            CREATE INDEX IF NOT EXISTS idx_exec_alert_run ON agent_executions(alert_id, run_id);
             CREATE INDEX IF NOT EXISTS idx_recs_alert ON recommendations(alert_id);
             CREATE INDEX IF NOT EXISTS idx_login_attempts_user ON login_attempts(username, attempted_at);
             """
         )
         _ensure_columns(conn)
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_exec_alert_run ON agent_executions(alert_id, run_id)"
+        )
         conn.commit()
 
 
