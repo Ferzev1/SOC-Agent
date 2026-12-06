@@ -28,3 +28,7 @@ uploads/*
 
 # Informes de evaluación generados localmente
 reports/
+
+__pycache__/
+*.pyc
+database/*.db
