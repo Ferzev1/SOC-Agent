@@ -16,6 +16,7 @@ from backend.models.schemas import (
     BulkAnalyzeRequest,
     HumanDecisionRequest,
     LoginRequest,
+    RegisterRequest,
     UserCreateRequest,
     UserUpdateRequest,
 )
@@ -141,6 +142,32 @@ def logout(request: Request, response: Response, current_user: Dict = Depends(ge
 @router.get("/auth/me")
 def get_me(current_user: Dict = Depends(get_current_user)):
     return {"user": {k: v for k, v in current_user.items() if k != "session_id"}}
+
+
+@router.post("/auth/register", status_code=201)
+def register_analyst(body: RegisterRequest, request: Request):
+    """Registro público desde la pantalla de acceso: crea siempre una cuenta con rol 'analyst'."""
+    now = _now()
+    username = body.username.strip()
+    pwd_hash = hash_password(body.password)
+
+    with get_connection() as conn:
+        if conn.execute("SELECT id FROM users WHERE username = ?", (username,)).fetchone():
+            raise HTTPException(status_code=409, detail="El nombre de usuario ya existe.")
+        cur = conn.execute(
+            """
+            INSERT INTO users (username, full_name, password_hash, role, is_active, created_at, updated_at)
+            VALUES (?, ?, ?, 'analyst', 1, ?, ?)
+            """,
+            (username, body.full_name.strip(), pwd_hash, now, now),
+        )
+        created = conn.execute("SELECT * FROM users WHERE id = ?", (cur.lastrowid,)).fetchone()
+
+    record_audit(username, "user_registered", username, {"role": "analyst"}, get_client_ip(request))
+    return {
+        "user": serialize_user(created),
+        "detail": "Cuenta de analista creada correctamente. Ya puedes iniciar sesión.",
+    }
 
 
 # ====================================================================== usuarios

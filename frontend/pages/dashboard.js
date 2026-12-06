@@ -1,5 +1,5 @@
 import { renderBarChart, renderDonutChart } from "../components/charts.js";
-import { methodBadge } from "../components/badges.js";
+import { methodBadge, priorityBadge, severityBadge, statusBadge } from "../components/badges.js";
 import { agentRole, escapeHtml as e, translateAgent, translateMode } from "../components/i18n.js";
 
 function modeBadge(mode) {
@@ -47,15 +47,22 @@ function renderSystemStatus(status, isAdmin) {
     </div>`;
 }
 
-export async function renderDashboard(container, { apiFetch, currentUser, showToast }) {
-  const [metricsRes, statusRes] = await Promise.all([apiFetch("/api/dashboard/metrics"), apiFetch("/api/system/status")]);
+export async function renderDashboard(container, { apiFetch, currentUser, showToast, onSelectAlert }) {
+  const [metricsRes, statusRes, alertsRes] = await Promise.all([
+    apiFetch("/api/dashboard/metrics"),
+    apiFetch("/api/system/status"),
+    apiFetch("/api/alerts?limit=50"),
+  ]);
   if (!metricsRes || !metricsRes.ok) {
     container.innerHTML = `<div class="card" style="color:var(--sev-critical);">No se pudieron cargar las métricas.</div>`;
     return;
   }
   const data = await metricsRes.json();
   const systemStatus = statusRes && statusRes.ok ? await statusRes.json() : null;
+  const alertsPayload = alertsRes && alertsRes.ok ? await alertsRes.json() : { alerts: [] };
+  const recentAlerts = alertsPayload.alerts || [];
   const s = data.summary;
+  const sev = data.by_severity || {};
   const isAdmin = currentUser?.role === "admin";
 
   container.innerHTML = `
@@ -92,6 +99,33 @@ export async function renderDashboard(container, { apiFetch, currentUser, showTo
       </div>
     </div>
 
+    <div class="siem-sev-strip">
+      <div class="siem-sev-pill critical">
+        <span class="siem-sev-label">Críticas</span>
+        <strong class="siem-sev-count">${Number(sev.critical || 0)}</strong>
+      </div>
+      <div class="siem-sev-pill high">
+        <span class="siem-sev-label">Altas</span>
+        <strong class="siem-sev-count">${Number(sev.high || 0)}</strong>
+      </div>
+      <div class="siem-sev-pill medium">
+        <span class="siem-sev-label">Medias</span>
+        <strong class="siem-sev-count">${Number(sev.medium || 0)}</strong>
+      </div>
+      <div class="siem-sev-pill low">
+        <span class="siem-sev-label">Bajas</span>
+        <strong class="siem-sev-count">${Number(sev.low || 0)}</strong>
+      </div>
+      <div class="siem-sev-pill neutral">
+        <span class="siem-sev-label">Pendientes</span>
+        <strong class="siem-sev-count">${Number(s.pending_alerts || 0)}</strong>
+      </div>
+      <div class="siem-sev-pill success">
+        <span class="siem-sev-label">Analizadas</span>
+        <strong class="siem-sev-count">${Number(s.analyzed_alerts || 0)}</strong>
+      </div>
+    </div>
+
     ${renderSystemStatus(systemStatus, isAdmin)}
 
     <div class="charts-grid">
@@ -106,6 +140,47 @@ export async function renderDashboard(container, { apiFetch, currentUser, showTo
       <div class="card">
         <div class="card-title">Principales clasificaciones</div>
         <div class="chart-box"><canvas id="chart-class"></canvas></div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:18px;">
+      <div class="card-title siem-table-header">
+        <span>Alertas recientes (clic para ver IoCs, MITRE ATT&amp;CK y recomendaciones)</span>
+        <div class="siem-filter-bar">
+          <select id="dash-filter-severity" class="select select-sm" aria-label="Filtrar por severidad">
+            <option value="">Todas las severidades</option>
+            <option value="critical">Crítica</option>
+            <option value="high">Alta</option>
+            <option value="medium">Media</option>
+            <option value="low">Baja</option>
+            <option value="info">Informativa</option>
+          </select>
+          <select id="dash-filter-status" class="select select-sm" aria-label="Filtrar por estado">
+            <option value="">Todos los estados</option>
+            <option value="open">Abierta</option>
+            <option value="under_review">En revisión</option>
+            <option value="resolved">Resuelta</option>
+            <option value="false_positive">Falso positivo</option>
+            <option value="archived">Archivada</option>
+          </select>
+        </div>
+      </div>
+      <div class="table-wrap" style="border:none;box-shadow:none;">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Alerta</th>
+              <th>Severidad</th>
+              <th>Estado</th>
+              <th>Prioridad</th>
+              <th>Riesgo</th>
+              <th>Confianza</th>
+              <th>MITRE ATT&amp;CK</th>
+            </tr>
+          </thead>
+          <tbody id="dash-alerts-tbody"></tbody>
+        </table>
       </div>
     </div>
 
@@ -208,4 +283,50 @@ export async function renderDashboard(container, { apiFetch, currentUser, showTo
         : `Sin conexión: ${out.error || out.detail || "error desconocido"}`;
     });
   }
+
+  const sevFilter = container.querySelector("#dash-filter-severity");
+  const stFilter = container.querySelector("#dash-filter-status");
+  const alertsTbody = container.querySelector("#dash-alerts-tbody");
+
+  const renderRecentAlerts = () => {
+    const sv = sevFilter.value;
+    const st = stFilter.value;
+    const filtered = recentAlerts
+      .filter((a) => (!sv || a.severity === sv) && (!st || a.status === st))
+      .slice(0, 12);
+
+    if (!filtered.length) {
+      alertsTbody.innerHTML = `<tr><td colspan="8" style="text-align:center;color:var(--text-muted);">No hay alertas que coincidan con los filtros seleccionados.</td></tr>`;
+      return;
+    }
+
+    alertsTbody.innerHTML = filtered
+      .map(
+        (a) => `
+      <tr class="dash-alert-row" data-id="${Number(a.id)}" style="cursor:pointer;">
+        <td><strong>#${Number(a.id)}</strong></td>
+        <td>
+          <div style="font-weight:600;color:var(--text-primary);">${e(a.title)}</div>
+          <div style="font-size:11px;color:var(--text-muted);">${e(a.source || "SIEM")} · ${e(a.classification || "Pendiente de análisis")}</div>
+        </td>
+        <td>${severityBadge(a.severity)}</td>
+        <td>${statusBadge(a.status)}</td>
+        <td>${priorityBadge(a.priority || "P4")}</td>
+        <td><strong>${Number(a.risk_score || 0)}</strong>/100</td>
+        <td>${Math.round((Number(a.confidence || 0)) * 100)}%</td>
+        <td style="font-size:11.5px;color:var(--text-secondary);">${e(a.mitre_technique || a.mitre_tactic || "—")}</td>
+      </tr>`
+      )
+      .join("");
+
+    alertsTbody.querySelectorAll(".dash-alert-row").forEach((row) => {
+      row.addEventListener("click", () => {
+        if (onSelectAlert) onSelectAlert(Number(row.dataset.id));
+      });
+    });
+  };
+
+  sevFilter.addEventListener("change", renderRecentAlerts);
+  stFilter.addEventListener("change", renderRecentAlerts);
+  renderRecentAlerts();
 }

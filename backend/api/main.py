@@ -13,7 +13,7 @@ from fastapi.staticfiles import StaticFiles
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 FRONTEND_DIR = BASE_DIR / "frontend"
 
-load_dotenv(BASE_DIR / ".env")
+load_dotenv(BASE_DIR / ".env", override=True)
 
 from backend.api.routes import router  # noqa: E402 - .env debe cargarse antes
 from backend.models.database import init_db  # noqa: E402

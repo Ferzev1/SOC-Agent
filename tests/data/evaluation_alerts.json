@@ -8,7 +8,14 @@
     "severity": "critical",
     "hostname": "FS-01",
     "username": "svc_files",
-    "expected": {"verdict": "tp", "tactic": "TA0040", "priority_in": ["P1", "P2"]}
+    "expected": {
+      "verdict": "tp",
+      "tactic": "TA0040",
+      "priority_in": [
+        "P1",
+        "P2"
+      ]
+    }
   },
   {
     "id": "EVAL-TP-02",
@@ -19,7 +26,14 @@
     "severity": "critical",
     "hostname": "DC-02",
     "username": "adm.backup",
-    "expected": {"verdict": "tp", "tactic": "TA0006", "priority_in": ["P1", "P2"]}
+    "expected": {
+      "verdict": "tp",
+      "tactic": "TA0006",
+      "priority_in": [
+        "P1",
+        "P2"
+      ]
+    }
   },
   {
     "id": "EVAL-TP-03",
@@ -31,7 +45,14 @@
     "hostname": "DEV-WS-22",
     "username": "j.miller",
     "url": "http://cdn-update-sync.xyz/payload.bin",
-    "expected": {"verdict": "tp", "tactic": "TA0002", "priority_in": ["P1", "P2"]}
+    "expected": {
+      "verdict": "tp",
+      "tactic": "TA0002",
+      "priority_in": [
+        "P1",
+        "P2"
+      ]
+    }
   },
   {
     "id": "EVAL-TP-04",
@@ -43,7 +64,14 @@
     "dst_ip": "185.220.101.45",
     "hostname": "FIN-WS-10",
     "username": "m.garcia",
-    "expected": {"verdict": "tp", "tactic": "TA0011", "priority_in": ["P1", "P2"]}
+    "expected": {
+      "verdict": "tp",
+      "tactic": "TA0011",
+      "priority_in": [
+        "P1",
+        "P2"
+      ]
+    }
   },
   {
     "id": "EVAL-TP-05",
@@ -54,7 +82,14 @@
     "severity": "critical",
     "hostname": "HR-LAPTOP-03",
     "username": "l.fernandez",
-    "expected": {"verdict": "tp", "tactic": "TA0010", "priority_in": ["P1", "P2"]}
+    "expected": {
+      "verdict": "tp",
+      "tactic": "TA0010",
+      "priority_in": [
+        "P1",
+        "P2"
+      ]
+    }
   },
   {
     "id": "EVAL-TP-06",
@@ -65,7 +100,14 @@
     "severity": "critical",
     "hostname": "WS-07",
     "username": "a.rojas",
-    "expected": {"verdict": "tp", "tactic": "TA0001", "priority_in": ["P1", "P2"]}
+    "expected": {
+      "verdict": "tp",
+      "tactic": "TA0001",
+      "priority_in": [
+        "P1",
+        "P2"
+      ]
+    }
   },
   {
     "id": "EVAL-FP-01",
@@ -76,7 +118,13 @@
     "severity": "info",
     "hostname": "BKP-01",
     "username": "svc_backup",
-    "expected": {"verdict": "fp", "tactic": null, "priority_in": ["P4"]}
+    "expected": {
+      "verdict": "fp",
+      "tactic": null,
+      "priority_in": [
+        "P4"
+      ]
+    }
   },
   {
     "id": "EVAL-FP-02",
@@ -87,7 +135,13 @@
     "severity": "low",
     "src_ip": "10.10.5.20",
     "hostname": "srv-scanner",
-    "expected": {"verdict": "fp", "tactic": "TA0043", "priority_in": ["P4"]}
+    "expected": {
+      "verdict": "fp",
+      "tactic": "TA0043",
+      "priority_in": [
+        "P4"
+      ]
+    }
   },
   {
     "id": "EVAL-FP-03",
@@ -98,7 +152,13 @@
     "severity": "info",
     "domain": "download.windowsupdate.com",
     "hostname": "WS-12",
-    "expected": {"verdict": "fp", "tactic": null, "priority_in": ["P4"]}
+    "expected": {
+      "verdict": "fp",
+      "tactic": null,
+      "priority_in": [
+        "P4"
+      ]
+    }
   },
   {
     "id": "EVAL-FP-04",
@@ -109,7 +169,13 @@
     "severity": "low",
     "src_ip": "192.168.1.10",
     "hostname": "lb-01",
-    "expected": {"verdict": "fp", "tactic": null, "priority_in": ["P4"]}
+    "expected": {
+      "verdict": "fp",
+      "tactic": null,
+      "priority_in": [
+        "P4"
+      ]
+    }
   },
   {
     "id": "EVAL-FP-05",
@@ -120,7 +186,13 @@
     "severity": "info",
     "hostname": "WS-30",
     "username": "c.vega",
-    "expected": {"verdict": "fp", "tactic": "TA0001", "priority_in": ["P4"]}
+    "expected": {
+      "verdict": "fp",
+      "tactic": "TA0001",
+      "priority_in": [
+        "P4"
+      ]
+    }
   },
   {
     "id": "EVAL-IN-01",
@@ -131,7 +203,14 @@
     "severity": "medium",
     "hostname": "WS-44",
     "username": "p.salas",
-    "expected": {"verdict": "inconclusive", "tactic": "TA0008", "priority_in": ["P3", "P4"]}
+    "expected": {
+      "verdict": "inconclusive",
+      "tactic": "TA0008",
+      "priority_in": [
+        "P3",
+        "P4"
+      ]
+    }
   },
   {
     "id": "EVAL-IN-02",
@@ -142,7 +221,14 @@
     "severity": "medium",
     "hostname": "WS-51",
     "username": "r.diaz",
-    "expected": {"verdict": "inconclusive", "tactic": null, "priority_in": ["P3", "P4"]}
+    "expected": {
+      "verdict": "inconclusive",
+      "tactic": null,
+      "priority_in": [
+        "P3",
+        "P4"
+      ]
+    }
   },
   {
     "id": "EVAL-CVE-01",
@@ -153,6 +239,13 @@
     "severity": "critical",
     "hostname": "web-prod-01",
     "cve": "CVE-2021-44228",
-    "expected": {"verdict": "tp", "tactic": "TA0001", "priority_in": ["P1", "P2"]}
+    "expected": {
+      "verdict": "tp",
+      "tactic": "TA0001",
+      "priority_in": [
+        "P1",
+        "P2"
+      ]
+    }
   }
 ]

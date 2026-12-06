@@ -178,7 +178,7 @@ async function renderCurrentPage() {
 
   const container = document.getElementById("page-content");
   if (currentPage === "dashboard") {
-    await renderDashboard(container, { apiFetch, currentUser, showToast });
+    await renderDashboard(container, { apiFetch, currentUser, showToast, onSelectAlert: openAlertDetail });
   } else if (currentPage === "alerts") {
     await renderAlertsPage(container, {
       selectedId: selectedAlertId,

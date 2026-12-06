@@ -49,30 +49,56 @@ Orchestrator
 
 ## Instalación
 
-```bash
-# 1. Clonar el repositorio
-git clone <URL_DEL_REPO>
-cd soc-agent
+1. Clonar el repositorio:
+   ```bash
+   git clone <URL_DEL_REPO>
+   cd soc-agent
+   ```
+2. Crear el entorno virtual:
+   ```bash
+   python -m venv .venv
+   ```
+3. Activar el entorno virtual:
+   ```bash
+   .venv\Scripts\activate        # Windows
+   # source .venv/bin/activate   # Linux / macOS
+   ```
+4. Instalar `requirements.txt`:
+   ```bash
+   pip install -r requirements.txt
+   ```
+5. Crear el archivo `.env` a partir de `.env.example`:
+   ```bash
+   cp .env.example .env
+   ```
+6. Inicializar la base de datos (se ejecuta automáticamente al crear el administrador o iniciar FastAPI):
+   ```bash
+   python -c "from backend.models.database import init_db; init_db()"
+   ```
+7. Ejecutar el comando para crear el administrador de demostración:
+   ```bash
+   python -m backend.scripts.create_admin
+   ```
+8. Iniciar FastAPI:
+   ```bash
+   uvicorn backend.api.main:app --reload
+   ```
+9. Ingresar en `http://127.0.0.1:8000` con las credenciales de demostración.
 
-# 2. Crear entorno virtual e instalar dependencias
-python -m venv .venv
-.venv\Scripts\activate        # Windows
-# source .venv/bin/activate   # Linux / macOS
-pip install -r requirements.txt
+### Credenciales de demostración
 
-# 3. Configurar variables de entorno
-cp .env.example .env
-# Editar .env con tus valores reales (ver sección API Keys)
+| Campo | Valor |
+|---|---|
+| URL | http://127.0.0.1:8000 |
+| Usuario | admin |
+| Contraseña | SocAgent-Demo-2026! |
+| Rol | Administrador |
 
-# 4. Crear el primer usuario administrador
-python -m backend.scripts.create_admin --username admin
-# El script pedirá una contraseña de forma interactiva
+> **Importante:** Las credenciales de demostración son **únicamente para desarrollo y demostraciones locales**. En producción (`APP_ENV=production`) están deshabilitadas; debes crear tus propias credenciales y configurar un `JWT_SECRET_KEY` seguro (mínimo 32 caracteres).
 
-# 5. Iniciar el servidor
-uvicorn backend.api.main:app --reload
-```
+### Creación de usuarios analistas
 
-Abrir en el navegador: `http://127.0.0.1:8000`
+Una vez autenticado como administrador, puedes crear usuarios con rol **Analista SOC** o **Administrador** desde la sección **Usuarios** de la interfaz web, o activar/desactivar cuentas existentes.
 
 ---
 
