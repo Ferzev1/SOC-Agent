@@ -58,7 +58,7 @@ export async function renderHistoryPage(container, { apiFetch, currentUser }) {
               ${(data.human_decisions || []).length
                 ? data.human_decisions.map((d) => `
                   <tr>
-                    <td>#${Number(d.alert_id)} · ${e(String(d.alert_title).slice(0, 36))}</td>
+                    <td><div class="history-alert-ellipsis" title="#${Number(d.alert_id)} · ${e(d.alert_title)}">#${Number(d.alert_id)} · ${e(d.alert_title)}</div></td>
                     <td>${e(d.action_title)}<div style="font-size:11px;color:var(--text-muted);">${e(d.category)}</div></td>
                     <td>${decisionBadge(d.decision)}</td>
                     <td>@${e(d.analyst_username)}</td>
@@ -85,9 +85,11 @@ export async function renderHistoryPage(container, { apiFetch, currentUser }) {
               ${data.agent_executions.length
                 ? data.agent_executions.map((x) => `
                   <tr>
-                    <td>#${Number(x.alert_id)} · ${e(String(x.alert_title).slice(0, 32))}
-                      ${x.run_id ? `<div style="font-size:10.5px;color:var(--text-muted);"><code>${e(x.run_id)}</code></div>` : ""}</td>
-                    <td><strong>${e(translateAgent(x.agent_name))}</strong></td>
+                    <td>
+                      <div class="history-alert-ellipsis" title="#${Number(x.alert_id)} · ${e(x.alert_title)}">#${Number(x.alert_id)} · ${e(x.alert_title)}</div>
+                      ${x.run_id ? `<div style="font-size:10.5px;color:var(--text-muted);"><code>${e(x.run_id)}</code></div>` : ""}
+                    </td>
+                    <td><span class="badge agent-badge agent-${e(x.agent_name)}">${e(translateAgent(x.agent_name))}</span></td>
                     <td>${Number(x.step_order)}/5</td>
                     <td>${traceStatusBadge(x.status)}</td>
                     <td>${Number(x.duration_ms)} ms</td>

@@ -17,20 +17,20 @@ export async function renderUsersPage(container, { apiFetch, currentUser, showTo
           <tr>
             <td><strong>${e(u.username)}</strong></td>
             <td>${e(u.full_name)}</td>
-            <td><span class="badge ${u.role === "admin" ? "sev-high" : "sev-low"}">${roleLabel(u.role)}</span></td>
-            <td><span class="badge ${u.is_active ? "status-resolved" : "status-archived"}">${u.is_active ? "ACTIVO" : "INACTIVO"}</span></td>
+            <td><span class="badge badge-with-dot ${u.role === "admin" ? "sev-high" : "sev-low"}"><span class="badge-dot" aria-hidden="true"></span>${roleLabel(u.role)}</span></td>
+            <td><span class="badge badge-with-dot ${u.is_active ? "status-resolved" : "status-archived"}"><span class="badge-dot" aria-hidden="true"></span>${u.is_active ? "ACTIVO" : "INACTIVO"}</span></td>
             <td>${u.last_login_at ? formatDate(u.last_login_at) : "Nunca"}</td>
             <td>
               ${
                 u.id !== currentUser.id
-                  ? `
-                <button class="btn btn-sm btn-toggle-active" data-id="${Number(u.id)}" data-active="${u.is_active ? "true" : "false"}">
+                  ? `<div class="user-actions-cell">
+                <button class="btn btn-sm btn-secondary btn-toggle-active" data-id="${Number(u.id)}" data-active="${u.is_active ? "true" : "false"}">
                   ${u.is_active ? "Desactivar" : "Activar"}
                 </button>
-                <button class="btn btn-sm btn-toggle-role" data-id="${Number(u.id)}" data-role="${u.role === "admin" ? "admin" : "analyst"}">
+                <button class="btn btn-sm btn-secondary btn-toggle-role" data-id="${Number(u.id)}" data-role="${u.role === "admin" ? "admin" : "analyst"}">
                   Cambiar a ${u.role === "admin" ? "Analista" : "Admin"}
                 </button>
-              `
+              </div>`
                   : `<span style="font-size:11.5px;color:var(--text-muted);">Sesión actual</span>`
               }
             </td>
@@ -73,19 +73,33 @@ export async function renderUsersPage(container, { apiFetch, currentUser, showTo
   };
 
   container.innerHTML = `
-    <div class="card" style="margin-bottom:18px;max-width:760px;">
+    <div class="card users-create-card" style="margin-bottom:24px;">
       <div class="card-title">Crear Nuevo Usuario</div>
-      <form id="create-user-form" class="form-grid" autocomplete="off">
-        <input id="new-username" class="input" type="text" required minlength="3" pattern="^[a-zA-Z0-9._-]+$" placeholder="Usuario (ej. j.perez)" />
-        <input id="new-fullname" class="input" type="text" required minlength="2" placeholder="Nombre completo" />
-        <input id="new-password" class="input" type="password" required minlength="8" placeholder="Contraseña (mín. 8, con letras y números)" />
-        <select id="new-role" class="select">
-          <option value="analyst">Analista SOC</option>
-          <option value="admin">Administrador</option>
-        </select>
-        <button type="submit" class="btn btn-primary">Crear usuario</button>
+      <form id="create-user-form" class="form-grid users-form-grid" autocomplete="off">
+        <div class="users-field">
+          <label for="new-username">Usuario</label>
+          <input id="new-username" class="input" type="text" required minlength="3" pattern="^[a-zA-Z0-9._-]+$" placeholder="Usuario (ej. j.perez)" />
+        </div>
+        <div class="users-field">
+          <label for="new-fullname">Nombre completo</label>
+          <input id="new-fullname" class="input" type="text" required minlength="2" placeholder="Nombre completo" />
+        </div>
+        <div class="users-field">
+          <label for="new-password">Contraseña</label>
+          <input id="new-password" class="input" type="password" required minlength="8" placeholder="Contraseña (mín. 8, con letras y números)" />
+        </div>
+        <div class="users-field">
+          <label for="new-role">Rol</label>
+          <select id="new-role" class="select">
+            <option value="analyst">Analista SOC</option>
+            <option value="admin">Administrador</option>
+          </select>
+        </div>
+        <div class="users-form-submit">
+          <button type="submit" class="btn btn-primary">Crear usuario</button>
+        </div>
       </form>
-      <div id="user-form-msg" style="margin-top:8px;font-size:12px;"></div>
+      <div id="user-form-msg" style="margin-top:10px;font-size:12px;"></div>
     </div>
 
     <div class="card">

@@ -7,6 +7,10 @@ export function renderTopbar(title, onBulkAnalyze, onRefresh) {
   el.innerHTML = `
     <div class="topbar-title">
       <span>${escapeHtml(title)}</span>
+      <span class="advisory-pill" title="Modo Asesoría (Sin Acciones Reales)">
+        <span class="advisory-dot" aria-hidden="true"></span>
+        <span>Modo Asesoría</span>
+      </span>
     </div>
 
     <div class="topbar-actions">

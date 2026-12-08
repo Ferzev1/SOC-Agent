@@ -233,18 +233,18 @@ export async function renderDashboard(container, { apiFetch, currentUser, showTo
     "chart-severity",
     ["Crítica", "Alta", "Media", "Baja", "Informativa"],
     sevOrder.map((k) => data.by_severity[k] || 0),
-    ["#dc2626", "#ea580c", "#d97706", "#2563eb", "#64748b"]
+    ["#dc2626", "#ea580c", "#eab308", "#2563eb", "#64748b"]
   );
   const stKeys = ["open", "under_review", "resolved", "false_positive", "archived"];
   renderDonutChart(
     "chart-status",
     ["Abierta", "En revisión", "Resuelta", "Falso positivo", "Archivada"],
     stKeys.map((k) => data.by_status[k] || 0),
-    ["#2563eb", "#d97706", "#16a34a", "#6d28d9", "#64748b"]
+    ["#2563eb", "#eab308", "#16a34a", "#6d28d9", "#64748b"]
   );
   renderBarChart(
     "chart-class",
-    data.top_classifications.map((c) => c.label.slice(0, 22)),
+    data.top_classifications.map((c) => c.label),
     data.top_classifications.map((c) => c.count)
   );
 

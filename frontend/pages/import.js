@@ -3,23 +3,25 @@ import { escapeHtml as e } from "../components/i18n.js";
 
 export function renderImportPage(container, { onImported, showToast, apiFetch }) {
   container.innerHTML = `
-    <div class="card" style="max-width:680px;">
+    <div class="card import-card">
       <div class="card-title">Importar alertas de seguridad (JSON / CSV)</div>
 
-      <p style="color:var(--text-secondary);margin-bottom:16px;">
+      <p style="color:var(--text-secondary);margin-bottom:18px;">
         Carga archivos de registros o alertas exportadas desde herramientas
         SIEM, EDR o firewalls. Los datos se almacenarán en SQLite y quedarán
         disponibles para su análisis individual o masivo.
       </p>
 
-      <div id="dropzone" class="dropzone">
-        <div style="font-size:28px;margin-bottom:8px;">📥</div>
+      <div id="dropzone" class="dropzone import-dropzone">
+        <div class="import-drop-icon" aria-hidden="true">
+          <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        </div>
 
-        <div style="font-weight:600;margin-bottom:4px;">
+        <div style="font-weight:600;font-size:14.5px;margin-bottom:4px;">
           Haz clic para seleccionar un archivo .json o .csv
         </div>
 
-        <div style="font-size:12px;color:var(--text-muted);">
+        <div style="font-size:12.5px;color:var(--text-muted);">
           O arrastra y suelta el archivo aquí
         </div>
 

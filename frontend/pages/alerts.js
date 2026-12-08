@@ -27,27 +27,42 @@ export async function renderAlertsPage(container, { onSelectAlert, onAnalyzeOne,
     tbody.innerHTML = alerts.length
       ? alerts
         .map(
-          (a) => `
+          (a) => {
+            const risk = Number(a.risk_score) || 0;
+            const riskColor =
+              risk >= 75 ? "var(--sev-critical)" :
+              risk >= 50 ? "var(--sev-high)" :
+              risk >= 25 ? "var(--sev-medium)" : "var(--sev-low)";
+            const metaText = `${a.source || "SIEM"} · ${a.hostname || "-"}${a.src_ip ? " · " + a.src_ip : ""}${a.cve ? " · " + a.cve : ""}`;
+            return `
           <tr class="alert-row ${selectedId === a.id ? "selected" : ""}" data-id="${Number(a.id)}">
             <td>${severityBadge(a.severity)}</td>
             <td>${priorityBadge(a.priority)}</td>
+            <td class="alert-title-cell">
+              <div class="alert-title-ellipsis" title="${e(a.title)}">${e(a.title)}</div>
+              <div class="alert-meta-ellipsis" title="${e(metaText)}">${e(metaText)}</div>
+            </td>
             <td>
-              <div style="font-weight:600;color:var(--text-primary);">${e(a.title)}</div>
-              <div style="font-size:11.5px;color:var(--text-muted);">
-                ${e(a.source || "SIEM")} · ${e(a.hostname || "-")} ${a.src_ip ? "· " + e(a.src_ip) : ""} ${a.cve ? "· " + e(a.cve) : ""}
+              <div class="alert-class-ellipsis" title="${e(a.classification || "Sin clasificar")}">
+                ${a.classification ? e(a.classification) : "<span style='color:var(--text-muted)'>Sin clasificar</span>"}
+              </div>
+              ${a.verdict ? `<div class="verdict-wrap">${verdictBadge(a.verdict)}</div>` : ""}
+            </td>
+            <td>
+              <div class="risk-cell">
+                <span><strong>${risk}</strong>/100</span>
+                <div class="risk-bar" aria-hidden="true">
+                  <div class="risk-bar-fill" style="width:${Math.min(100, Math.max(0, risk))}%;background:${riskColor};"></div>
+                </div>
               </div>
             </td>
-            <td>
-              ${a.classification ? e(a.classification) : "<span style='color:var(--text-muted)'>Sin clasificar</span>"}
-              ${a.verdict ? `<div style="margin-top:3px;">${verdictBadge(a.verdict)}</div>` : ""}
-            </td>
-            <td><strong>${Number(a.risk_score) || 0}</strong>/100</td>
             <td>${Math.round((Number(a.confidence) || 0) * 100)}%</td>
             <td>${statusBadge(a.status)}</td>
             <td>
               <button class="btn btn-sm btn-analyze-row" data-id="${Number(a.id)}" title="Analizar alerta con los 5 agentes" aria-label="Analizar alerta">⚡</button>
             </td>
-          </tr>`
+          </tr>`;
+          }
         )
         .join("")
       : `

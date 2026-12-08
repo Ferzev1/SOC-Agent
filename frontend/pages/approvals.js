@@ -41,18 +41,32 @@ export async function renderApprovalsPage(container, { apiFetch, onDecision, onO
           SOC-Agent nunca ejecuta acciones sobre firewalls, cuentas ni equipos.
         </p>
         ${recs.length
-          ? recs.map((r) => `
-            <div style="margin-bottom:14px;">
-              <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:4px;font-size:12px;">
-                ${priorityBadge(r.priority)}
-                ${verdictBadge(r.verdict)}
-                <button class="btn btn-sm btn-open-alert" data-alert-id="${Number(r.alert_id)}" type="button">
-                  Alerta #${Number(r.alert_id)} · ${e(String(r.alert_title).slice(0, 60))}
-                </button>
-                <span style="color:var(--text-muted);">Riesgo ${Number(r.risk_score) || 0}/100${r.hostname ? ` · ${e(r.hostname)}` : ""}</span>
-              </div>
-              <div class="approval-rec" data-alert-id="${Number(r.alert_id)}">${renderRecommendation(r)}</div>
-            </div>`).join("")
+          ? (() => {
+              let lastPrio = null;
+              return recs.map((r) => {
+                const p = ["P1", "P2", "P3", "P4"].includes((r.priority || "").toUpperCase())
+                  ? r.priority.toUpperCase()
+                  : "P4";
+                const prioHeader =
+                  p !== lastPrio
+                    ? `<div class="approval-prio-band prio-${p}"><span>Prioridad ${p}</span></div>`
+                    : "";
+                lastPrio = p;
+                return `
+                  ${prioHeader}
+                  <div class="approval-item prio-${p}">
+                    <div class="approval-item-meta">
+                      ${priorityBadge(r.priority)}
+                      ${verdictBadge(r.verdict)}
+                      <button class="btn btn-sm btn-open-alert" data-alert-id="${Number(r.alert_id)}" type="button">
+                        Alerta #${Number(r.alert_id)} · ${e(String(r.alert_title).slice(0, 60))}
+                      </button>
+                      <span style="color:var(--text-muted);">Riesgo ${Number(r.risk_score) || 0}/100${r.hostname ? ` · ${e(r.hostname)}` : ""}</span>
+                    </div>
+                    <div class="approval-rec" data-alert-id="${Number(r.alert_id)}">${renderRecommendation(r)}</div>
+                  </div>`;
+              }).join("");
+            })()
           : `<div style="color:var(--text-muted);text-align:center;padding:18px;">
               ${filter === "pending" ? "No hay recomendaciones pendientes de aprobación." : "No hay recomendaciones con este filtro."}
             </div>`}
